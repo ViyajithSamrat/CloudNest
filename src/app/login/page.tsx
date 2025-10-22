@@ -50,8 +50,6 @@ export default function LoginPage() {
           <CardTitle className="text-2xl">Login</CardTitle>
           <CardDescription>
             Enter your credentials to access the dashboard.
-            <br />
-            (Hint: admin@example.com / password)
           </CardDescription>
         </CardHeader>
         <form onSubmit={handleLogin}>
