@@ -39,8 +39,8 @@ let demoUnhealthyId: string | null = null;
 export const updateContainerMetrics = (containers: Container[]): Container[] => {
   updateCount++;
 
-  // Every 16 seconds (8 updates * 2s interval)
-  if (updateCount % 8 === 0) {
+  // Every 30 seconds (15 updates * 2s interval)
+  if (updateCount % 15 === 0) {
     const runningContainers = containers.filter(c => c.status === 'running' && c.id !== demoUnhealthyId);
     if (runningContainers.length > 0) {
       // Pick a new random container to make unhealthy
@@ -49,7 +49,21 @@ export const updateContainerMetrics = (containers: Container[]): Container[] => 
     }
   }
 
-  return containers.map(container => {
+  // Restore previously unhealthy container to running, if it's not the current target
+  const updatedContainers = containers.map(c => {
+    if (c.status === 'unhealthy' && c.id !== demoUnhealthyId) {
+      return {
+        ...c,
+        status: 'running',
+        cpuUsage: Math.random() * 40,
+        memoryUsage: c.memoryLimit * (0.3 + Math.random() * 0.2)
+      }
+    }
+    return c;
+  });
+
+
+  return updatedContainers.map(container => {
     if (container.status === 'stopped') {
       return {...container, cpuUsage: 0, memoryUsage: 0, networkIO: { in: 0, out: 0 }};
     }
