@@ -16,9 +16,10 @@ export const getInitialContainers = (): Container[] => containerNames.map((name,
   const status = statusOptions[index % statusOptions.length];
   const memoryLimit = [512, 1024, 2048, 4096][index % 4];
   const memoryUsage = status !== 'stopped' ? (memoryLimit * (0.1 + (index * 5 % 7)/10) ) : 0;
+  const now = 1722379361835; // Using a fixed timestamp
   
   return {
-    id: `c${index}${1722379361835}`.slice(0, 12),
+    id: `c${index}${now}`.slice(0, 12),
     name,
     image: imageNames[index % imageNames.length],
     status,
