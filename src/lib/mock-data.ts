@@ -10,23 +10,24 @@ const imageNames = [
   'node:18-alpine', 'prom/node-exporter', 'fluent/fluentd', 'node:18', 'apache/spark'
 ];
 
-export const initialContainers: Container[] = containerNames.map((name, index) => {
+export const getInitialContainers = (): Container[] => containerNames.map((name, index) => {
   const statusOptions: ContainerStatus[] = ['running', 'running', 'running', 'unhealthy', 'stopped'];
-  const status = statusOptions[Math.floor(Math.random() * statusOptions.length)];
-  const memoryLimit = [512, 1024, 2048, 4096][Math.floor(Math.random() * 4)];
-  const memoryUsage = status !== 'stopped' ? Math.floor(Math.random() * memoryLimit * 0.8) + (memoryLimit * 0.1) : 0;
+  // Make initial status deterministic to avoid hydration issues.
+  const status = statusOptions[index % statusOptions.length];
+  const memoryLimit = [512, 1024, 2048, 4096][index % 4];
+  const memoryUsage = status !== 'stopped' ? (memoryLimit * (0.1 + (index * 5 % 7)/10) ) : 0;
   
   return {
-    id: `c${index}${Date.now()}`.slice(0, 12),
+    id: `c${index}${1722379361835}`.slice(0, 12),
     name,
     image: imageNames[index % imageNames.length],
     status,
-    cpuUsage: status !== 'stopped' ? parseFloat((Math.random() * 80).toFixed(2)) : 0,
+    cpuUsage: status !== 'stopped' ? parseFloat(((index * 13) % 80).toFixed(2)) : 0,
     memoryUsage: status !== 'stopped' ? parseFloat(memoryUsage.toFixed(2)) : 0,
     memoryLimit,
     networkIO: {
-      in: status !== 'stopped' ? parseFloat((Math.random() * 1000).toFixed(2)) : 0,
-      out: status !== 'stopped' ? parseFloat((Math.random() * 500).toFixed(2)) : 0,
+      in: status !== 'stopped' ? parseFloat(((index * 17) % 1000).toFixed(2)) : 0,
+      out: status !== 'stopped' ? parseFloat(((index * 23) % 500).toFixed(2)) : 0,
     },
   };
 });

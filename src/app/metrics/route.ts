@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
-import { initialContainers } from '@/lib/mock-data';
+import { getInitialContainers } from '@/lib/mock-data';
 
 export async function GET() {
+  const initialContainers = getInitialContainers();
   const metrics = initialContainers.map(c => `
 # HELP docker_cpu_usage CPU usage percentage for a container
 # TYPE docker_cpu_usage gauge

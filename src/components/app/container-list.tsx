@@ -16,7 +16,7 @@ import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { MoreVertical, Search, Play, Square, AlertCircle, Trash2, RefreshCw } from 'lucide-react';
-import { initialContainers, updateContainerMetrics } from '@/lib/mock-data';
+import { getInitialContainers, updateContainerMetrics } from '@/lib/mock-data';
 import type { Container, ContainerStatus } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
@@ -35,12 +35,13 @@ const filterOptions: { label: string; value: ContainerStatus | 'all' }[] = [
 ];
 
 export default function ContainerList() {
-  const [containers, setContainers] = useState<Container[]>(initialContainers);
+  const [containers, setContainers] = useState<Container[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<ContainerStatus | 'all'>('all');
   const { toast } = useToast();
 
   useEffect(() => {
+    setContainers(getInitialContainers());
     const interval = setInterval(() => {
       setContainers(prevContainers => updateContainerMetrics(prevContainers));
     }, 2000);
