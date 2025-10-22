@@ -34,26 +34,33 @@ export const getInitialContainers = (): Container[] => containerNames.map((name,
 });
 
 let updateCount = 0;
+let demoUnhealthyId: string | null = null;
 
 export const updateContainerMetrics = (containers: Container[]): Container[] => {
   updateCount++;
-  let hasForcedUnhealthy = false;
 
-  const runningContainers = containers.filter(c => c.status === 'running');
-  
+  // Every 8 seconds (4 updates * 2s interval)
+  if (updateCount % 4 === 0) {
+    const runningContainers = containers.filter(c => c.status === 'running' && c.id !== demoUnhealthyId);
+    if (runningContainers.length > 0) {
+      // Pick a new random container to make unhealthy
+      const newTarget = runningContainers[Math.floor(Math.random() * runningContainers.length)];
+      demoUnhealthyId = newTarget.id;
+    }
+  }
+
   return containers.map(container => {
     if (container.status === 'stopped') {
       return {...container, cpuUsage: 0, memoryUsage: 0, networkIO: { in: 0, out: 0 }};
     }
 
-    // Force a container to become unhealthy every 8 seconds (4 updates * 2s interval)
-    if (!hasForcedUnhealthy && updateCount % 4 === 0 && runningContainers.length > 0 && container.id === runningContainers[0].id) {
-      hasForcedUnhealthy = true;
-      return {
+    // Is this container the chosen one for the demo?
+    if (container.id === demoUnhealthyId) {
+       return {
         ...container,
         status: 'unhealthy',
-        cpuUsage: 95.5,
-        memoryUsage: container.memoryLimit * 0.95,
+        cpuUsage: 92 + Math.random() * 5, // Keep it high
+        memoryUsage: container.memoryLimit * (0.9 + Math.random() * 0.08), // Keep it high
         networkIO: {
           in: Math.max(0, container.networkIO.in + (Math.random() - 0.4) * 10),
           out: Math.max(0, container.networkIO.out + (Math.random() - 0.4) * 5),
@@ -61,36 +68,20 @@ export const updateContainerMetrics = (containers: Container[]): Container[] => 
       }
     }
     
-    // Simulate metric fluctuations
+    // Regular metric fluctuations for all other containers
     let newCpuUsage = container.cpuUsage + (Math.random() - 0.5) * 5;
     if (newCpuUsage < 0) newCpuUsage = 0;
-    if (newCpuUsage > 100) newCpuUsage = 100;
+    if (newCpuUsage > 80) newCpuUsage = 80; // Clamp normal usage
     
     let newMemoryUsage = container.memoryUsage + (Math.random() - 0.5) * (container.memoryLimit * 0.05);
     if (newMemoryUsage < 0) newMemoryUsage = 0;
-    if (newMemoryUsage > container.memoryLimit) newMemoryUsage = container.memoryLimit;
+    if (newMemoryUsage > container.memoryLimit * 0.8) newMemoryUsage = container.memoryLimit * 0.8; // Clamp normal usage
 
     const newNetworkIn = container.networkIO.in + (Math.random() - 0.4) * 10;
     const newNetworkOut = container.networkIO.out + (Math.random() - 0.4) * 5;
 
-    // Determine status based on usage
-    const memUsagePercent = (newMemoryUsage / container.memoryLimit) * 100;
-    let newStatus = container.status;
-
-    if (newCpuUsage > 90 || memUsagePercent > 90) {
-      newStatus = 'unhealthy';
-    } else if (newCpuUsage < 80 && memUsagePercent < 80) {
-      if (newStatus === 'unhealthy') {
-        newStatus = 'running';
-      }
-    }
-
-    // Keep unhealthy metrics high
-    if (newStatus === 'unhealthy' && !hasForcedUnhealthy) {
-        if (newCpuUsage < 85) newCpuUsage += 10;
-        if (memUsagePercent < 85) newMemoryUsage += container.memoryLimit * 0.1;
-    }
-
+    // A container that is not part of the demo-forced unhealthy cycle should be 'running'
+    const newStatus: ContainerStatus = 'running';
 
     return {
       ...container,
