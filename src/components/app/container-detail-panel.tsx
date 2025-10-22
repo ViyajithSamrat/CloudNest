@@ -24,7 +24,7 @@ import { getContainerSuggestion } from "@/ai/flows/container-suggestions";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
 import { Skeleton } from "../ui/skeleton";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { ChartConfig, ChartContainer, ChartTooltipContent } from "../ui/chart";
+import { ChartConfig, ChartContainer, ChartTooltip, ChartTooltipContent } from "../ui/chart";
 
 type ContainerDetailPanelProps = {
   container: Container | null;
