@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Cpu } from "lucide-react";
+import { Eye } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 export default function LoginPage() {
@@ -42,7 +42,7 @@ export default function LoginPage() {
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
             <div className="flex justify-center items-center gap-3 mb-4">
-                <Cpu className="w-10 h-10 text-accent" />
+                <Eye className="w-10 h-10 text-accent" />
                 <h1 className="text-3xl font-bold tracking-tight text-primary-foreground font-headline">
                 DockerEyes
                 </h1>
