@@ -33,10 +33,32 @@ export const getInitialContainers = (): Container[] => containerNames.map((name,
   };
 });
 
+let updateCount = 0;
+
 export const updateContainerMetrics = (containers: Container[]): Container[] => {
+  updateCount++;
+  let hasForcedUnhealthy = false;
+
+  const runningContainers = containers.filter(c => c.status === 'running');
+  
   return containers.map(container => {
     if (container.status === 'stopped') {
       return {...container, cpuUsage: 0, memoryUsage: 0, networkIO: { in: 0, out: 0 }};
+    }
+
+    // Force a container to become unhealthy every 8 seconds (4 updates * 2s interval)
+    if (!hasForcedUnhealthy && updateCount % 4 === 0 && runningContainers.length > 0 && container.id === runningContainers[0].id) {
+      hasForcedUnhealthy = true;
+      return {
+        ...container,
+        status: 'unhealthy',
+        cpuUsage: 95.5,
+        memoryUsage: container.memoryLimit * 0.95,
+        networkIO: {
+          in: Math.max(0, container.networkIO.in + (Math.random() - 0.4) * 10),
+          out: Math.max(0, container.networkIO.out + (Math.random() - 0.4) * 5),
+        }
+      }
     }
     
     // Simulate metric fluctuations
@@ -64,7 +86,7 @@ export const updateContainerMetrics = (containers: Container[]): Container[] => 
     }
 
     // Keep unhealthy metrics high
-    if (newStatus === 'unhealthy') {
+    if (newStatus === 'unhealthy' && !hasForcedUnhealthy) {
         if (newCpuUsage < 85) newCpuUsage += 10;
         if (memUsagePercent < 85) newMemoryUsage += container.memoryLimit * 0.1;
     }
