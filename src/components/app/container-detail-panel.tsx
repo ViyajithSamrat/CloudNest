@@ -1,3 +1,4 @@
+
 "use client"
 
 import type { Container, ContainerStatus } from "@/lib/types";
@@ -18,10 +19,12 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { Play, Square, AlertCircle, Cpu, MemoryStick, Network, BrainCircuit, Terminal, LineChart, FileJson, Lightbulb, ShieldAlert } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState } from "react";
 import { getContainerSuggestion } from "@/ai/flows/container-suggestions";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
 import { Skeleton } from "../ui/skeleton";
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { ChartConfig, ChartContainer, ChartTooltipContent } from "../ui/chart";
 
 type ContainerDetailPanelProps = {
   container: Container | null;
@@ -45,7 +48,6 @@ const DetailCard = ({ title, icon, value, unit }: { title: string, icon: React.R
         </CardContent>
     </Card>
 );
-
 
 const AITipsTab = ({ container }: { container: Container }) => {
     const [suggestion, setSuggestion] = useState<string | null>(null);
@@ -120,6 +122,123 @@ const AITipsTab = ({ container }: { container: Container }) => {
     );
 };
 
+const PerformanceTab = ({ container }: { container: Container }) => {
+    const [data, setData] = useState<{ time: string, cpu: number, memory: number }[]>([]);
+
+    useEffect(() => {
+        if(container.status !== 'stopped') {
+            const now = new Date();
+            const time = `${now.getHours()}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`;
+            
+            setData(prevData => {
+                const newData = [...prevData, {
+                    time,
+                    cpu: container.cpuUsage,
+                    memory: container.memoryUsage
+                }];
+                if (newData.length > 30) {
+                    return newData.slice(newData.length - 30);
+                }
+                return newData;
+            });
+        }
+    }, [container.cpuUsage, container.memoryUsage, container.status]);
+
+    const cpuChartConfig = {
+        cpu: {
+          label: "CPU",
+          color: "hsl(var(--chart-1))",
+        },
+    } satisfies ChartConfig
+
+    const memoryChartConfig = {
+        memory: {
+          label: "Memory",
+          color: "hsl(var(--chart-2))",
+        },
+    } satisfies ChartConfig
+
+    if (container.status === 'stopped') {
+        return <p className="text-muted-foreground">Performance graphs are not available for stopped containers.</p>
+    }
+
+    return (
+        <div className="space-y-6">
+            <Card>
+                <CardHeader>
+                    <CardTitle>CPU Usage Over Time</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <ChartContainer config={cpuChartConfig} className="h-[200px] w-full">
+                        <AreaChart accessibilityLayer data={data}>
+                            <CartesianGrid vertical={false} />
+                            <XAxis
+                                dataKey="time"
+                                tickLine={false}
+                                axisLine={false}
+                                tickMargin={8}
+                                tickFormatter={(value) => value.slice(-5)}
+                            />
+                            <YAxis
+                                tickLine={false}
+                                axisLine={false}
+                                tickMargin={8}
+                                unit="%"
+                            />
+                             <ChartTooltip
+                                cursor={false}
+                                content={<ChartTooltipContent indicator="line" />}
+                                />
+                            <Area
+                                dataKey="cpu"
+                                type="natural"
+                                fill="var(--color-cpu)"
+                                fillOpacity={0.4}
+                                stroke="var(--color-cpu)"
+                            />
+                        </AreaChart>
+                    </ChartContainer>
+                </CardContent>
+            </Card>
+            <Card>
+                <CardHeader>
+                    <CardTitle>Memory Usage Over Time</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <ChartContainer config={memoryChartConfig} className="h-[200px] w-full">
+                        <AreaChart accessibilityLayer data={data}>
+                            <CartesianGrid vertical={false} />
+                            <XAxis
+                                dataKey="time"
+                                tickLine={false}
+                                axisLine={false}
+                                tickMargin={8}
+                                tickFormatter={(value) => value.slice(-5)}
+                            />
+                             <YAxis
+                                tickLine={false}
+                                axisLine={false}
+                                tickMargin={8}
+                                unit=" MB"
+                            />
+                            <ChartTooltip
+                                cursor={false}
+                                content={<ChartTooltipContent indicator="line" />}
+                                />
+                            <Area
+                                dataKey="memory"
+                                type="natural"
+                                fill="var(--color-memory)"
+                                fillOpacity={0.4}
+                                stroke="var(--color-memory)"
+                            />
+                        </AreaChart>
+                    </ChartContainer>
+                </CardContent>
+            </Card>
+        </div>
+    )
+}
 
 export default function ContainerDetailPanel({ container, onClose }: ContainerDetailPanelProps) {
   const isOpen = container !== null;
@@ -147,8 +266,8 @@ export default function ContainerDetailPanel({ container, onClose }: ContainerDe
             <Tabs defaultValue="overview" className="flex-1 flex flex-col">
               <TabsList className="mx-6 mt-4">
                 <TabsTrigger value="overview">Overview</TabsTrigger>
-                <TabsTrigger value="logs"><Terminal className="mr-2"/>Logs</TabsTrigger>
                 <TabsTrigger value="performance"><LineChart className="mr-2"/>Performance</TabsTrigger>
+                <TabsTrigger value="logs"><Terminal className="mr-2"/>Logs</TabsTrigger>
                 <TabsTrigger value="inspect"><FileJson className="mr-2"/>Inspect</TabsTrigger>
                 <TabsTrigger value="environment">Environment</TabsTrigger>
                 <TabsTrigger value="ai-tips" disabled={container.status !== 'unhealthy'}><BrainCircuit className="mr-2"/>AI Tips</TabsTrigger>
@@ -171,7 +290,7 @@ export default function ContainerDetailPanel({ container, onClose }: ContainerDe
                   <p className="text-muted-foreground">Log streaming will be implemented here.</p>
                 </TabsContent>
                  <TabsContent value="performance" className="m-0 p-6">
-                  <p className="text-muted-foreground">Historical performance graphs will be available here.</p>
+                    <PerformanceTab container={container}/>
                 </TabsContent>
                 <TabsContent value="inspect" className="m-0 p-6">
                   <p className="text-muted-foreground">A collapsible JSON tree view of the container inspect output will be shown here.</p>
