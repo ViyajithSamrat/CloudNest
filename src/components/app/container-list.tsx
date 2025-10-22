@@ -9,6 +9,16 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -40,6 +50,7 @@ export default function ContainerList() {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<ContainerStatus | 'all'>('all');
   const [selectedContainer, setSelectedContainer] = useState<Container | null>(null);
+  const [containerToDelete, setContainerToDelete] = useState<Container | null>(null);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -54,11 +65,31 @@ export default function ContainerList() {
     return () => clearInterval(interval);
   }, []);
 
-  const handleAction = (containerName: string, action: string) => {
-    toast({
-      title: `Action: ${action}`,
-      description: `Action '${action}' triggered for container ${containerName}. (This is a mock action)`,
-    });
+  const handleStopContainer = (containerId: string) => {
+    setContainers(prev => prev.map(c => c.id === containerId ? { ...c, status: 'stopped', cpuUsage: 0, memoryUsage: 0, networkIO: { in: 0, out: 0 } } : c));
+    toast({ title: "Container stopped", description: `Container ${containers.find(c => c.id === containerId)?.name} has been stopped.` });
+  };
+
+  const handleRestartContainer = (containerId: string) => {
+     setContainers(prev => prev.map(c => {
+        if (c.id === containerId) {
+            return {...getInitialContainers().find(ic => ic.id === containerId)!, status: 'running'};
+        }
+        return c;
+    }));
+    toast({ title: "Container restarting", description: `Container ${containers.find(c => c.id === containerId)?.name} is restarting.` });
+  };
+
+  const handleDeleteContainer = (container: Container) => {
+    setContainerToDelete(container);
+  };
+  
+  const confirmDelete = () => {
+    if (containerToDelete) {
+      setContainers(prev => prev.filter(c => c.id !== containerToDelete.id));
+      toast({ title: "Container deleted", description: `Container ${containerToDelete.name} has been deleted.` });
+      setContainerToDelete(null);
+    }
   };
 
   const filteredContainers = useMemo(() => {
@@ -129,7 +160,7 @@ export default function ContainerList() {
               </TableHeader>
               <TableBody>
                 {filteredContainers.map((container) => {
-                  const memUsagePercent = (container.memoryUsage / container.memoryLimit) * 100;
+                  const memUsagePercent = container.memoryLimit > 0 ? (container.memoryUsage / container.memoryLimit) * 100 : 0;
                   return (
                     <TableRow 
                       key={container.id} 
@@ -174,13 +205,13 @@ export default function ContainerList() {
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
-                            <DropdownMenuItem onClick={() => handleAction(container.name, 'Restart')}>
+                            <DropdownMenuItem onClick={() => handleRestartContainer(container.id)} disabled={container.status === 'running'}>
                               <RefreshCw className="mr-2 h-4 w-4" /> Restart
                             </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => handleAction(container.name, 'Stop')}>
+                            <DropdownMenuItem onClick={() => handleStopContainer(container.id)} disabled={container.status === 'stopped'}>
                               <Square className="mr-2 h-4 w-4" /> Stop
                             </DropdownMenuItem>
-                            <DropdownMenuItem className="text-destructive" onClick={() => handleAction(container.name, 'Delete')}>
+                            <DropdownMenuItem className="text-destructive" onClick={() => handleDeleteContainer(container)}>
                               <Trash2 className="mr-2 h-4 w-4" /> Delete
                             </DropdownMenuItem>
                           </DropdownMenuContent>
@@ -205,6 +236,23 @@ export default function ContainerList() {
         container={selectedContainer} 
         onClose={() => setSelectedContainer(null)} 
       />
+
+      <AlertDialog open={containerToDelete !== null} onOpenChange={(isOpen) => !isOpen && setContainerToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure you want to delete this container?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action cannot be undone. This will permanently delete the container <span className="font-bold font-mono">{containerToDelete?.name}</span>.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setContainerToDelete(null)}>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmDelete} className="bg-destructive hover:bg-destructive/90">
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }
