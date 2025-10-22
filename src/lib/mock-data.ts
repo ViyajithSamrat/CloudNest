@@ -1,0 +1,69 @@
+import type { Container, ContainerStatus } from '@/lib/types';
+
+const containerNames = [
+  'web-server-prod', 'db-main', 'cache-redis', 'worker-1', 'api-gateway',
+  'auth-service', 'monitoring-agent', 'logging-stack', 'frontend-app-dev', 'data-pipeline'
+];
+
+const imageNames = [
+  'nginx:latest', 'postgres:15', 'redis:7', 'python:3.10-slim', 'envoy:v1.22.2',
+  'node:18-alpine', 'prom/node-exporter', 'fluent/fluentd', 'node:18', 'apache/spark'
+];
+
+export const initialContainers: Container[] = containerNames.map((name, index) => {
+  const statusOptions: ContainerStatus[] = ['running', 'running', 'running', 'unhealthy', 'stopped'];
+  const status = statusOptions[Math.floor(Math.random() * statusOptions.length)];
+  const memoryLimit = [512, 1024, 2048, 4096][Math.floor(Math.random() * 4)];
+  const memoryUsage = status !== 'stopped' ? Math.floor(Math.random() * memoryLimit * 0.8) + (memoryLimit * 0.1) : 0;
+  
+  return {
+    id: `c${index}${Date.now()}`.slice(0, 12),
+    name,
+    image: imageNames[index % imageNames.length],
+    status,
+    cpuUsage: status !== 'stopped' ? parseFloat((Math.random() * 80).toFixed(2)) : 0,
+    memoryUsage: status !== 'stopped' ? parseFloat(memoryUsage.toFixed(2)) : 0,
+    memoryLimit,
+    networkIO: {
+      in: status !== 'stopped' ? parseFloat((Math.random() * 1000).toFixed(2)) : 0,
+      out: status !== 'stopped' ? parseFloat((Math.random() * 500).toFixed(2)) : 0,
+    },
+  };
+});
+
+export const updateContainerMetrics = (containers: Container[]): Container[] => {
+  return containers.map(container => {
+    if (container.status === 'stopped') {
+      return {...container, cpuUsage: 0, memoryUsage: 0, networkIO: { in: 0, out: 0 }};
+    }
+    
+    let newCpuUsage = container.cpuUsage + (Math.random() - 0.5) * 5;
+    if (newCpuUsage < 0) newCpuUsage = 0;
+    if (newCpuUsage > 95) {
+        newCpuUsage = Math.random() > 0.9 ? 98.0 : container.cpuUsage * 0.9;
+    }
+    if (container.status === 'unhealthy') {
+        newCpuUsage = Math.min(100, Math.max(85, newCpuUsage + Math.random() * 10));
+    }
+    
+    let newMemoryUsage = container.memoryUsage + (Math.random() - 0.5) * (container.memoryLimit * 0.05);
+    if (newMemoryUsage < 0) newMemoryUsage = 0;
+    if (newMemoryUsage > container.memoryLimit) newMemoryUsage = container.memoryLimit;
+    if (container.status === 'unhealthy') {
+        newMemoryUsage = Math.min(container.memoryLimit, Math.max(container.memoryLimit * 0.8, newMemoryUsage + Math.random() * (container.memoryLimit * 0.1)));
+    }
+
+    const newNetworkIn = container.networkIO.in + (Math.random() - 0.4) * 10;
+    const newNetworkOut = container.networkIO.out + (Math.random() - 0.4) * 5;
+
+    return {
+      ...container,
+      cpuUsage: parseFloat(newCpuUsage.toFixed(2)),
+      memoryUsage: parseFloat(newMemoryUsage.toFixed(2)),
+      networkIO: {
+        in: Math.max(0, parseFloat(newNetworkIn.toFixed(2))),
+        out: Math.max(0, parseFloat(newNetworkOut.toFixed(2))),
+      },
+    };
+  });
+};
