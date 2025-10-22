@@ -19,13 +19,23 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
+} from "@/components/ui/dialog"
 import { Card, CardContent, CardHeader, CardTitle, CardFooter, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { MoreVertical, Search, Play, Square, AlertCircle, Trash2, RefreshCw, List, LayoutGrid, Cpu, MemoryStick, Network } from 'lucide-react';
+import { MoreVertical, Search, Play, Square, AlertCircle, Trash2, RefreshCw, List, LayoutGrid, Cpu, MemoryStick, Network, PlusCircle } from 'lucide-react';
 import { getInitialContainers, updateContainerMetrics } from '@/lib/mock-data';
 import type { Container, ContainerStatus } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -118,6 +128,74 @@ const ContainerGridCard = ({ container, onStop, onRestart, onDelete, onRowClick 
     )
 }
 
+const AddContainerDialog = ({ onAddContainer }: { onAddContainer: (name: string, image: string) => void }) => {
+    const [open, setOpen] = useState(false);
+    const [name, setName] = useState('');
+    const [image, setImage] = useState('');
+
+    const handleSubmit = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (name && image) {
+            onAddContainer(name, image);
+            setName('');
+            setImage('');
+            setOpen(false);
+        }
+    };
+
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+                <Button>
+                    <PlusCircle className="mr-2"/>
+                    Add New Container
+                </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-[425px]">
+                <form onSubmit={handleSubmit}>
+                    <DialogHeader>
+                        <DialogTitle>Add New Container</DialogTitle>
+                        <DialogDescription>
+                            Enter the details for the new container. It will be created with mock data.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="grid gap-4 py-4">
+                        <div className="grid grid-cols-4 items-center gap-4">
+                            <Label htmlFor="name" className="text-right">
+                                Name
+                            </Label>
+                            <Input
+                                id="name"
+                                value={name}
+                                onChange={(e) => setName(e.target.value)}
+                                className="col-span-3"
+                                placeholder="e.g., my-awesome-app"
+                                required
+                            />
+                        </div>
+                        <div className="grid grid-cols-4 items-center gap-4">
+                            <Label htmlFor="image" className="text-right">
+                                Image
+                            </Label>
+                            <Input
+                                id="image"
+                                value={image}
+                                onChange={(e) => setImage(e.target.value)}
+                                className="col-span-3"
+                                placeholder="e.g., nginx:latest"
+                                required
+                            />
+                        </div>
+                    </div>
+                    <DialogFooter>
+                        <Button type="submit">Create Container</Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
+    );
+};
+
 export default function ContainerList() {
   const [containers, setContainers] = useState<Container[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -162,6 +240,22 @@ export default function ContainerList() {
     }
   };
 
+  const handleAddContainer = (name: string, image: string) => {
+    const newContainer: Container = {
+        id: `c${Math.random().toString(36).substring(2, 10)}`,
+        name,
+        image,
+        status: 'running',
+        cpuUsage: Math.random() * 20,
+        memoryUsage: Math.random() * 512,
+        memoryLimit: [512, 1024, 2048][Math.floor(Math.random()*3)],
+        networkIO: { in: Math.random() * 100, out: Math.random() * 50 },
+    };
+    setContainers(prev => [...prev, newContainer]);
+    toast({ title: "Container created", description: `New container ${name} has been created.` });
+  };
+
+
   const filteredContainers = useMemo(() => {
     return containers
       .filter(container =>
@@ -183,13 +277,13 @@ export default function ContainerList() {
           <div className="flex flex-col gap-4 sm:flex-row sm:justify-between sm:items-center">
               <CardTitle className="text-2xl">Containers</CardTitle>
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <div className="relative">
+                 <div className="relative">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                     <Input 
                         placeholder="Search by name..."
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        className="pl-10 w-full sm:w-64"
+                        className="pl-10 w-full sm:w-48"
                     />
                 </div>
                 <div className="flex items-center gap-2">
@@ -223,6 +317,7 @@ export default function ContainerList() {
                       </Button>
                     </div>
                 </div>
+                <AddContainerDialog onAddContainer={handleAddContainer} />
               </div>
           </div>
         </CardHeader>
@@ -358,5 +453,7 @@ export default function ContainerList() {
     </>
   );
 }
+
+    
 
     
