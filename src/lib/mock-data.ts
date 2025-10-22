@@ -39,29 +39,42 @@ export const updateContainerMetrics = (containers: Container[]): Container[] => 
       return {...container, cpuUsage: 0, memoryUsage: 0, networkIO: { in: 0, out: 0 }};
     }
     
+    // Simulate metric fluctuations
     let newCpuUsage = container.cpuUsage + (Math.random() - 0.5) * 5;
     if (newCpuUsage < 0) newCpuUsage = 0;
-    if (newCpuUsage > 95) {
-        newCpuUsage = Math.random() > 0.9 ? 98.0 : container.cpuUsage * 0.9;
-    }
-    if (container.status === 'unhealthy') {
-        newCpuUsage = Math.min(100, Math.max(85, newCpuUsage + Math.random() * 10));
-    }
+    if (newCpuUsage > 100) newCpuUsage = 100;
     
     let newMemoryUsage = container.memoryUsage + (Math.random() - 0.5) * (container.memoryLimit * 0.05);
     if (newMemoryUsage < 0) newMemoryUsage = 0;
     if (newMemoryUsage > container.memoryLimit) newMemoryUsage = container.memoryLimit;
-    if (container.status === 'unhealthy') {
-        newMemoryUsage = Math.min(container.memoryLimit, Math.max(container.memoryLimit * 0.8, newMemoryUsage + Math.random() * (container.memoryLimit * 0.1)));
-    }
 
     const newNetworkIn = container.networkIO.in + (Math.random() - 0.4) * 10;
     const newNetworkOut = container.networkIO.out + (Math.random() - 0.4) * 5;
 
+    // Determine status based on usage
+    const memUsagePercent = (newMemoryUsage / container.memoryLimit) * 100;
+    let newStatus = container.status;
+
+    if (newCpuUsage > 90 || memUsagePercent > 90) {
+      newStatus = 'unhealthy';
+    } else if (newCpuUsage < 80 && memUsagePercent < 80) {
+      if (newStatus === 'unhealthy') {
+        newStatus = 'running';
+      }
+    }
+
+    // Keep unhealthy metrics high
+    if (newStatus === 'unhealthy') {
+        if (newCpuUsage < 85) newCpuUsage += 10;
+        if (memUsagePercent < 85) newMemoryUsage += container.memoryLimit * 0.1;
+    }
+
+
     return {
       ...container,
-      cpuUsage: parseFloat(newCpuUsage.toFixed(2)),
-      memoryUsage: parseFloat(newMemoryUsage.toFixed(2)),
+      cpuUsage: parseFloat(Math.min(100, newCpuUsage).toFixed(2)),
+      memoryUsage: parseFloat(Math.min(container.memoryLimit, newMemoryUsage).toFixed(2)),
+      status: newStatus,
       networkIO: {
         in: Math.max(0, parseFloat(newNetworkIn.toFixed(2))),
         out: Math.max(0, parseFloat(newNetworkOut.toFixed(2))),
