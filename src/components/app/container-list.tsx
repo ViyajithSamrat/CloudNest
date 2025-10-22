@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Table,
   TableBody,
@@ -204,14 +204,34 @@ export default function ContainerList() {
   const [containerToDelete, setContainerToDelete] = useState<Container | null>(null);
   const [layout, setLayout] = useState<'list' | 'grid'>('list');
   const { toast } = useToast();
+  const previousContainersRef = useRef<Container[]>([]);
 
   useEffect(() => {
     setContainers(getInitialContainers());
     const interval = setInterval(() => {
-      setContainers(prevContainers => updateContainerMetrics(prevContainers));
+      setContainers(prevContainers => {
+        previousContainersRef.current = prevContainers;
+        return updateContainerMetrics(prevContainers);
+      });
     }, 2000);
     return () => clearInterval(interval);
   }, []);
+
+  useEffect(() => {
+    const previousContainers = previousContainersRef.current;
+    if (previousContainers.length > 0) {
+      containers.forEach(container => {
+        const prevContainer = previousContainers.find(p => p.id === container.id);
+        if (prevContainer && prevContainer.status === 'running' && container.status === 'unhealthy') {
+          toast({
+            variant: "destructive",
+            title: "Unhealthy Container Alert",
+            description: `Container "${container.name}" has become unhealthy due to high resource usage.`,
+          });
+        }
+      });
+    }
+  }, [containers, toast]);
 
   const handleStopContainer = (containerId: string) => {
     setContainers(prev => prev.map(c => c.id === containerId ? { ...c, status: 'stopped', cpuUsage: 0, memoryUsage: 0, networkIO: { in: 0, out: 0 } } : c));
@@ -453,7 +473,3 @@ export default function ContainerList() {
     </>
   );
 }
-
-    
-
-    
