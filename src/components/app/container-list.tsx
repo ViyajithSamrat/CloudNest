@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect, useMemo, useRef } from 'react';
@@ -28,6 +29,7 @@ import {
     DialogTitle,
     DialogTrigger,
 } from "@/components/ui/dialog"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -35,13 +37,14 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { MoreVertical, Search, Play, Square, AlertCircle, Trash2, RefreshCw, List, LayoutGrid, Cpu, MemoryStick, Network, PlusCircle, BrainCircuit } from 'lucide-react';
+import { MoreVertical, Search, Play, Square, AlertCircle, Trash2, RefreshCw, List, LayoutGrid, Cpu, MemoryStick, Network, PlusCircle, BrainCircuit, ShieldAlert } from 'lucide-react';
 import { getInitialContainers, updateContainerMetrics } from '@/lib/mock-data';
 import type { Container, ContainerStatus } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import ContainerDetailPanel from './container-detail-panel';
 import { getContainerSuggestion } from '@/ai/flows/container-suggestions';
+import { Skeleton } from '../ui/skeleton';
 
 const STATUS_MAP: Record<ContainerStatus, { color: string; icon: React.ReactNode; label: string }> = {
   running: { color: 'bg-green-500', icon: <Play className="w-3 h-3" />, label: 'Running' },
@@ -62,15 +65,81 @@ const getResourceAlertClass = (usage: number, threshold: number = 80) => {
     return "text-foreground/80";
 };
 
-const ContainerGridCard = ({ container, onStop, onRestart, onDelete, onRowClick }: { container: Container, onStop: (id: string) => void, onRestart: (id: string) => void, onDelete: (container: Container) => void, onRowClick: (container: Container) => void }) => {
+const SuggestionDialog = ({ container, onClose }: { container: Container | null, onClose: () => void }) => {
+    const [suggestion, setSuggestion] = useState<string | null>(null);
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (container && !suggestion && !loading) {
+            const fetchSuggestion = async () => {
+                setLoading(true);
+                setError(null);
+                try {
+                    const result = await getContainerSuggestion({
+                        name: container.name,
+                        image: container.image,
+                        cpuUsage: container.cpuUsage,
+                        memoryUsage: container.memoryUsage,
+                        memoryLimit: container.memoryLimit
+                    });
+                    setSuggestion(result.suggestion);
+                } catch (e) {
+                    setError("Failed to get AI suggestion. Please try again later.");
+                    console.error(e);
+                } finally {
+                    setLoading(false);
+                }
+            };
+            fetchSuggestion();
+        } else if (!container) {
+            // Reset when dialog is closed
+            setSuggestion(null);
+            setLoading(false);
+            setError(null);
+        }
+    }, [container, suggestion, loading]);
+
+    return (
+        <Dialog open={!!container} onOpenChange={(open) => !open && onClose()}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle className="flex items-center gap-2">
+                        <BrainCircuit className="text-accent" />
+                        AI Suggestion for {container?.name}
+                    </DialogTitle>
+                    <DialogDescription>
+                        This container is unhealthy. Here is a suggestion to resolve the issue.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="py-4">
+                    {loading && (
+                        <div className="space-y-2">
+                           <Skeleton className="h-4 w-full" />
+                           <Skeleton className="h-4 w-3/4" />
+                        </div>
+                    )}
+                    {error && <Alert variant="destructive"><AlertCircle className="h-4 w-4" /><AlertTitle>Error</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
+                    {suggestion && <p className="text-foreground/90">{suggestion}</p>}
+                </div>
+                 <DialogFooter>
+                    <Button onClick={onClose}>Close</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+};
+
+
+const ContainerGridCard = ({ container, hasAlert, onStop, onRestart, onDelete, onRowClick, onShowSuggestion }: { container: Container, hasAlert: boolean, onStop: (id: string) => void, onRestart: (id: string) => void, onDelete: (container: Container) => void, onRowClick: (container: Container) => void, onShowSuggestion: (container: Container) => void }) => {
     const memUsagePercent = container.memoryLimit > 0 ? (container.memoryUsage / container.memoryLimit) * 100 : 0;
     const statusInfo = STATUS_MAP[container.status];
 
     return (
-        <Card className="flex flex-col transition-colors hover:bg-muted/50 cursor-pointer" onClick={() => onRowClick(container)}>
+        <Card className="flex flex-col transition-colors hover:bg-muted/50">
             <CardHeader className="pb-4">
                  <div className="flex justify-between items-start">
-                    <div>
+                    <div onClick={() => onRowClick(container)} className="cursor-pointer">
                         <CardTitle className="text-lg">{container.name}</CardTitle>
                         <CardDescription className="font-mono text-xs pt-1">{container.id}</CardDescription>
                     </div>
@@ -94,10 +163,15 @@ const ContainerGridCard = ({ container, onStop, onRestart, onDelete, onRowClick 
                     </DropdownMenu>
                 </div>
             </CardHeader>
-            <CardContent className="flex-1 space-y-4">
+            <CardContent className="flex-1 space-y-4" onClick={() => onRowClick(container)}>
                  <div className="flex items-center gap-2 text-sm">
                     <span className={cn("w-3 h-3 rounded-full", statusInfo.color)}></span>
                     <span className="capitalize">{statusInfo.label}</span>
+                     {hasAlert && (
+                        <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive animate-pulse" onClick={(e) => { e.stopPropagation(); onShowSuggestion(container); }}>
+                            <ShieldAlert className="h-4 w-4" />
+                        </Button>
+                    )}
                 </div>
                  <p className="text-sm text-muted-foreground truncate">
                     {container.image}
@@ -203,6 +277,8 @@ export default function ContainerList() {
   const [statusFilter, setStatusFilter] = useState<ContainerStatus | 'all'>('all');
   const [selectedContainer, setSelectedContainer] = useState<Container | null>(null);
   const [containerToDelete, setContainerToDelete] = useState<Container | null>(null);
+  const [suggestionContainer, setSuggestionContainer] = useState<Container | null>(null);
+  const [unhealthyAlerts, setUnhealthyAlerts] = useState<string[]>([]);
   const [layout, setLayout] = useState<'list' | 'grid'>('list');
   const { toast } = useToast();
   const previousContainersRef = useRef<Container[]>([]);
@@ -221,51 +297,16 @@ export default function ContainerList() {
   useEffect(() => {
     const previousContainers = previousContainersRef.current;
     if (previousContainers.length > 0) {
+      const newAlerts: string[] = [];
       containers.forEach(container => {
         const prevContainer = previousContainers.find(p => p.id === container.id);
-        if (prevContainer && prevContainer.status === 'running' && container.status === 'unhealthy') {
-          
-          const showToast = async () => {
-            const { id } = toast({
-              variant: "destructive",
-              title: "Unhealthy Container Alert",
-              description: `Container "${container.name}" has become unhealthy. Fetching AI suggestion...`,
-            });
-
-            try {
-              const result = await getContainerSuggestion({
-                name: container.name,
-                image: container.image,
-                cpuUsage: container.cpuUsage,
-                memoryUsage: container.memoryUsage,
-                memoryLimit: container.memoryLimit
-              });
-
-              toast({
-                id,
-                variant: "destructive",
-                title: <div className='flex items-center gap-2'><AlertCircle/> Unhealthy: {container.name}</div>,
-                description: (
-                  <div className='mt-2'>
-                    <p className='font-bold text-sm flex items-center gap-2'><BrainCircuit className='text-accent'/> AI Suggestion:</p>
-                    <p className='text-destructive-foreground/90'>{result.suggestion}</p>
-                  </div>
-                ),
-                duration: 20000,
-              });
-            } catch (error) {
-              toast({
-                id,
-                variant: "destructive",
-                title: `Unhealthy Container Alert: ${container.name}`,
-                description: "Could not fetch AI suggestion.",
-                duration: 10000,
-              })
-            }
-          }
-          showToast();
+        if (prevContainer && prevContainer.status !== 'unhealthy' && container.status === 'unhealthy') {
+            newAlerts.push(container.id);
         }
       });
+      if (newAlerts.length > 0) {
+        setUnhealthyAlerts(prev => [...new Set([...prev, ...newAlerts])]);
+      }
     }
   }, [containers, toast]);
 
@@ -326,6 +367,12 @@ export default function ContainerList() {
     setSelectedContainer(container);
   };
 
+  const handleShowSuggestion = (container: Container) => {
+    setSuggestionContainer(container);
+    setUnhealthyAlerts(prev => prev.filter(id => id !== container.id));
+  };
+
+
   return (
     <>
       <Card>
@@ -383,7 +430,7 @@ export default function ContainerList() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-[120px]">Status</TableHead>
+                    <TableHead className="w-[150px]">Status</TableHead>
                     <TableHead>Container</TableHead>
                     <TableHead>Image</TableHead>
                     <TableHead>CPU Usage</TableHead>
@@ -395,6 +442,7 @@ export default function ContainerList() {
                 <TableBody>
                   {filteredContainers.map((container) => {
                     const memUsagePercent = container.memoryLimit > 0 ? (container.memoryUsage / container.memoryLimit) * 100 : 0;
+                    const hasAlert = unhealthyAlerts.includes(container.id);
                     return (
                       <TableRow 
                         key={container.id} 
@@ -402,10 +450,17 @@ export default function ContainerList() {
                         onClick={() => handleRowClick(container)}
                       >
                         <TableCell>
-                          <Badge variant="outline" className="flex items-center gap-2 w-full justify-start py-1 px-2">
-                            <span className={cn("w-3 h-3 rounded-full", STATUS_MAP[container.status].color)}></span>
-                            <span className="capitalize">{container.status}</span>
-                          </Badge>
+                          <div className="flex items-center gap-2">
+                            <Badge variant="outline" className="flex items-center gap-2 w-full justify-start py-1 px-2">
+                              <span className={cn("w-3 h-3 rounded-full", STATUS_MAP[container.status].color)}></span>
+                              <span className="capitalize">{container.status}</span>
+                            </Badge>
+                             {hasAlert && (
+                                <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive animate-pulse" onClick={(e) => { e.stopPropagation(); handleShowSuggestion(container); }}>
+                                    <ShieldAlert className="h-4 w-4" />
+                                </Button>
+                            )}
+                          </div>
                         </TableCell>
                         <TableCell>
                           <div className="font-medium">{container.name}</div>
@@ -470,10 +525,12 @@ export default function ContainerList() {
                     <ContainerGridCard 
                         key={container.id} 
                         container={container} 
+                        hasAlert={unhealthyAlerts.includes(container.id)}
                         onStop={handleStopContainer}
                         onRestart={handleRestartContainer}
                         onDelete={handleDeleteContainer}
                         onRowClick={handleRowClick}
+                        onShowSuggestion={handleShowSuggestion}
                     />
                 ))}
                 {filteredContainers.length === 0 && (
@@ -488,6 +545,10 @@ export default function ContainerList() {
       <ContainerDetailPanel 
         container={selectedContainer} 
         onClose={() => setSelectedContainer(null)} 
+      />
+      <SuggestionDialog
+        container={suggestionContainer}
+        onClose={() => setSuggestionContainer(null)}
       />
 
       <AlertDialog open={containerToDelete !== null} onOpenChange={(isOpen) => !isOpen && setContainerToDelete(null)}>
