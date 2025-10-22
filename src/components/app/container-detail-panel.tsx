@@ -55,12 +55,14 @@ export default function ContainerDetailPanel({ container, onClose }: ContainerDe
               <SheetTitle className="text-2xl flex items-center gap-4">
                 {container.name}
               </SheetTitle>
-              <SheetDescription className="flex items-center gap-4 pt-1">
-                <Badge variant="outline" className="flex items-center gap-2 py-1 px-2">
-                    <span className={cn("w-3 h-3 rounded-full", statusInfo?.color)}></span>
-                    <span className="capitalize">{container.status}</span>
-                </Badge>
-                <span className="text-xs text-muted-foreground font-mono">{container.id}</span>
+              <SheetDescription>
+                <div className="flex items-center gap-4 pt-1">
+                  <Badge variant="outline" className="flex items-center gap-2 py-1 px-2">
+                      <span className={cn("w-3 h-3 rounded-full", statusInfo?.color)}></span>
+                      <span className="capitalize">{container.status}</span>
+                  </Badge>
+                  <span className="text-xs text-muted-foreground font-mono">{container.id}</span>
+                </div>
               </SheetDescription>
             </SheetHeader>
             <Tabs defaultValue="overview" className="flex-1 flex flex-col">
