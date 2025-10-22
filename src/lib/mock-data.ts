@@ -39,8 +39,8 @@ let demoUnhealthyId: string | null = null;
 export const updateContainerMetrics = (containers: Container[]): Container[] => {
   updateCount++;
 
-  // Every 8 seconds (4 updates * 2s interval)
-  if (updateCount % 4 === 0) {
+  // Every 16 seconds (8 updates * 2s interval)
+  if (updateCount % 8 === 0) {
     const runningContainers = containers.filter(c => c.status === 'running' && c.id !== demoUnhealthyId);
     if (runningContainers.length > 0) {
       // Pick a new random container to make unhealthy
