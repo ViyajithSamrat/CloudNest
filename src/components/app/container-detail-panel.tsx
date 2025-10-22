@@ -2,12 +2,12 @@
 
 import type { Container, ContainerStatus } from "@/lib/types";
 import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetDescription,
-} from "@/components/ui/sheet";
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import {
   Tabs,
   TabsContent,
@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { Play, Square, AlertCircle, Cpu, MemoryStick, Network, KeyRound, TreeDeciduous } from 'lucide-react';
+import { Play, Square, AlertCircle, Cpu, MemoryStick, Network, BrainCircuit, Terminal, LineChart, FileJson } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 
 type ContainerDetailPanelProps = {
@@ -47,15 +47,15 @@ export default function ContainerDetailPanel({ container, onClose }: ContainerDe
   const statusInfo = container ? STATUS_MAP[container.status] : null;
 
   return (
-    <Sheet open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent className="w-full sm:max-w-2xl p-0">
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="w-[80vw] max-w-[80vw] h-[85vh] flex flex-col p-0">
         {container && (
           <div className="flex flex-col h-full">
-            <SheetHeader className="p-6 pb-2">
-              <SheetTitle className="text-2xl flex items-center gap-4">
+            <DialogHeader className="p-6 pb-2 border-b">
+              <DialogTitle className="text-2xl flex items-center gap-4">
                 {container.name}
-              </SheetTitle>
-              <SheetDescription>
+              </DialogTitle>
+              <DialogDescription asChild>
                 <div className="flex items-center gap-4 pt-1">
                   <Badge variant="outline" className="flex items-center gap-2 py-1 px-2">
                       <span className={cn("w-3 h-3 rounded-full", statusInfo?.color)}></span>
@@ -63,15 +63,16 @@ export default function ContainerDetailPanel({ container, onClose }: ContainerDe
                   </Badge>
                   <span className="text-xs text-muted-foreground font-mono">{container.id}</span>
                 </div>
-              </SheetDescription>
-            </SheetHeader>
+              </DialogDescription>
+            </DialogHeader>
             <Tabs defaultValue="overview" className="flex-1 flex flex-col">
-              <TabsList className="mx-6">
+              <TabsList className="mx-6 mt-4">
                 <TabsTrigger value="overview">Overview</TabsTrigger>
-                <TabsTrigger value="logs">Logs</TabsTrigger>
-                <TabsTrigger value="inspect">Inspect</TabsTrigger>
-                <TabsTrigger value="performance">Performance</TabsTrigger>
+                <TabsTrigger value="logs"><Terminal className="mr-2"/>Logs</TabsTrigger>
+                <TabsTrigger value="performance"><LineChart className="mr-2"/>Performance</TabsTrigger>
+                <TabsTrigger value="inspect"><FileJson className="mr-2"/>Inspect</TabsTrigger>
                 <TabsTrigger value="environment">Environment</TabsTrigger>
+                <TabsTrigger value="ai-tips"><BrainCircuit className="mr-2"/>AI Tips</TabsTrigger>
               </TabsList>
               <div className="overflow-y-auto flex-1">
                 <TabsContent value="overview" className="m-0 p-6">
@@ -90,20 +91,23 @@ export default function ContainerDetailPanel({ container, onClose }: ContainerDe
                 <TabsContent value="logs" className="m-0 p-6">
                   <p className="text-muted-foreground">Log streaming will be implemented here.</p>
                 </TabsContent>
+                 <TabsContent value="performance" className="m-0 p-6">
+                  <p className="text-muted-foreground">Historical performance graphs will be available here.</p>
+                </TabsContent>
                 <TabsContent value="inspect" className="m-0 p-6">
                   <p className="text-muted-foreground">A collapsible JSON tree view of the container inspect output will be shown here.</p>
                 </TabsContent>
-                <TabsContent value="performance" className="m-0 p-6">
-                  <p className="text-muted-foreground">Historical performance graphs will be available here.</p>
-                </TabsContent>
                 <TabsContent value="environment" className="m-0 p-6">
                     <p className="text-muted-foreground">A searchable table of environment variables will be available here.</p>
+                </TabsContent>
+                <TabsContent value="ai-tips" className="m-0 p-6">
+                  <p className="text-muted-foreground">AI-generated tips and suggestions will be shown here.</p>
                 </TabsContent>
               </div>
             </Tabs>
           </div>
         )}
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
   );
 }
