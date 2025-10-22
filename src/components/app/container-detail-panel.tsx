@@ -16,8 +16,12 @@ import {
 } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { Play, Square, AlertCircle, Cpu, MemoryStick, Network, BrainCircuit, Terminal, LineChart, FileJson } from 'lucide-react';
+import { Play, Square, AlertCircle, Cpu, MemoryStick, Network, BrainCircuit, Terminal, LineChart, FileJson, Lightbulb, ShieldAlert } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
+import { useEffect, useState, useMemo } from "react";
+import { getContainerSuggestion } from "@/ai/flows/container-suggestions";
+import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
+import { Skeleton } from "../ui/skeleton";
 
 type ContainerDetailPanelProps = {
   container: Container | null;
@@ -41,6 +45,81 @@ const DetailCard = ({ title, icon, value, unit }: { title: string, icon: React.R
         </CardContent>
     </Card>
 );
+
+
+const AITipsTab = ({ container }: { container: Container }) => {
+    const [suggestion, setSuggestion] = useState<string | null>(null);
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (container.status === 'unhealthy' && !suggestion && !loading) {
+            const fetchSuggestion = async () => {
+                setLoading(true);
+                setError(null);
+                try {
+                    const result = await getContainerSuggestion({
+                        name: container.name,
+                        image: container.image,
+                        cpuUsage: container.cpuUsage,
+                        memoryUsage: container.memoryUsage,
+                        memoryLimit: container.memoryLimit
+                    });
+                    setSuggestion(result.suggestion);
+                } catch (e) {
+                    setError("Failed to get AI suggestion. Please try again later.");
+                    console.error(e);
+                } finally {
+                    setLoading(false);
+                }
+            };
+            fetchSuggestion();
+        }
+    }, [container, suggestion, loading]);
+
+    if (container.status !== 'unhealthy') {
+        return (
+             <Alert>
+                <Lightbulb className="h-4 w-4" />
+                <AlertTitle>Container is Healthy</AlertTitle>
+                <AlertDescription>
+                    No AI suggestions available. The container is running within normal parameters.
+                </AlertDescription>
+            </Alert>
+        )
+    }
+
+    return (
+        <div className="space-y-4">
+             <Alert variant="destructive">
+                <ShieldAlert className="h-4 w-4" />
+                <AlertTitle>High Risk Detected</AlertTitle>
+                <AlertDescription>
+                    This container is marked as unhealthy due to high resource consumption. See AI-powered suggestions below.
+                </AlertDescription>
+            </Alert>
+            <Card>
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                        <BrainCircuit className="text-accent" />
+                        AI-Generated Suggestion
+                    </CardTitle>
+                </CardHeader>
+                <CardContent>
+                    {loading && (
+                        <div className="space-y-2">
+                           <Skeleton className="h-4 w-full" />
+                           <Skeleton className="h-4 w-3/4" />
+                        </div>
+                    )}
+                    {error && <p className="text-destructive">{error}</p>}
+                    {suggestion && <p className="text-foreground/90">{suggestion}</p>}
+                </CardContent>
+            </Card>
+        </div>
+    );
+};
+
 
 export default function ContainerDetailPanel({ container, onClose }: ContainerDetailPanelProps) {
   const isOpen = container !== null;
@@ -72,7 +151,7 @@ export default function ContainerDetailPanel({ container, onClose }: ContainerDe
                 <TabsTrigger value="performance"><LineChart className="mr-2"/>Performance</TabsTrigger>
                 <TabsTrigger value="inspect"><FileJson className="mr-2"/>Inspect</TabsTrigger>
                 <TabsTrigger value="environment">Environment</TabsTrigger>
-                <TabsTrigger value="ai-tips"><BrainCircuit className="mr-2"/>AI Tips</TabsTrigger>
+                <TabsTrigger value="ai-tips" disabled={container.status !== 'unhealthy'}><BrainCircuit className="mr-2"/>AI Tips</TabsTrigger>
               </TabsList>
               <div className="overflow-y-auto flex-1">
                 <TabsContent value="overview" className="m-0 p-6">
@@ -101,7 +180,7 @@ export default function ContainerDetailPanel({ container, onClose }: ContainerDe
                     <p className="text-muted-foreground">A searchable table of environment variables will be available here.</p>
                 </TabsContent>
                 <TabsContent value="ai-tips" className="m-0 p-6">
-                  <p className="text-muted-foreground">AI-generated tips and suggestions will be shown here.</p>
+                  <AITipsTab container={container} />
                 </TabsContent>
               </div>
             </Tabs>
