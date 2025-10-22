@@ -39,8 +39,8 @@ let demoUnhealthyId: string | null = null;
 export const updateContainerMetrics = (containers: Container[]): Container[] => {
   updateCount++;
 
-  // Every 30 seconds (15 updates * 2s interval)
-  if (updateCount % 15 === 0) {
+  // Every 60 seconds (30 updates * 2s interval)
+  if (updateCount % 30 === 0) {
     const runningContainers = containers.filter(c => c.status === 'running' && c.id !== demoUnhealthyId);
     if (runningContainers.length > 0) {
       // Pick a new random container to make unhealthy
@@ -95,7 +95,19 @@ export const updateContainerMetrics = (containers: Container[]): Container[] => 
     const newNetworkOut = container.networkIO.out + (Math.random() - 0.4) * 5;
 
     // A container that is not part of the demo-forced unhealthy cycle should be 'running'
-    const newStatus: ContainerStatus = 'running';
+    // unless its own metrics push it into unhealthy territory
+    const cpuPercent = (container.cpuUsage / 100) * 100;
+    const memPercent = (container.memoryUsage / container.memoryLimit) * 100;
+    
+    let newStatus: ContainerStatus = 'running';
+    if (cpuPercent > 90 || memPercent > 90) {
+      newStatus = 'unhealthy';
+    } else if (container.status === 'unhealthy' && cpuPercent < 80 && memPercent < 80) {
+      newStatus = 'running';
+    } else {
+      newStatus = container.status;
+    }
+
 
     return {
       ...container,
@@ -109,3 +121,5 @@ export const updateContainerMetrics = (containers: Container[]): Container[] => 
     };
   });
 };
+
+    

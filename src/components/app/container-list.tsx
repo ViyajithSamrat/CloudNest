@@ -35,12 +35,13 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { MoreVertical, Search, Play, Square, AlertCircle, Trash2, RefreshCw, List, LayoutGrid, Cpu, MemoryStick, Network, PlusCircle } from 'lucide-react';
+import { MoreVertical, Search, Play, Square, AlertCircle, Trash2, RefreshCw, List, LayoutGrid, Cpu, MemoryStick, Network, PlusCircle, BrainCircuit } from 'lucide-react';
 import { getInitialContainers, updateContainerMetrics } from '@/lib/mock-data';
 import type { Container, ContainerStatus } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import ContainerDetailPanel from './container-detail-panel';
+import { getContainerSuggestion } from '@/ai/flows/container-suggestions';
 
 const STATUS_MAP: Record<ContainerStatus, { color: string; icon: React.ReactNode; label: string }> = {
   running: { color: 'bg-green-500', icon: <Play className="w-3 h-3" />, label: 'Running' },
@@ -223,11 +224,46 @@ export default function ContainerList() {
       containers.forEach(container => {
         const prevContainer = previousContainers.find(p => p.id === container.id);
         if (prevContainer && prevContainer.status === 'running' && container.status === 'unhealthy') {
-          toast({
-            variant: "destructive",
-            title: "Unhealthy Container Alert",
-            description: `Container "${container.name}" has become unhealthy due to high resource usage.`,
-          });
+          
+          const showToast = async () => {
+            const { id } = toast({
+              variant: "destructive",
+              title: "Unhealthy Container Alert",
+              description: `Container "${container.name}" has become unhealthy. Fetching AI suggestion...`,
+            });
+
+            try {
+              const result = await getContainerSuggestion({
+                name: container.name,
+                image: container.image,
+                cpuUsage: container.cpuUsage,
+                memoryUsage: container.memoryUsage,
+                memoryLimit: container.memoryLimit
+              });
+
+              toast({
+                id,
+                variant: "destructive",
+                title: <div className='flex items-center gap-2'><AlertCircle/> Unhealthy: {container.name}</div>,
+                description: (
+                  <div className='mt-2'>
+                    <p className='font-bold text-sm flex items-center gap-2'><BrainCircuit className='text-accent'/> AI Suggestion:</p>
+                    <p className='text-destructive-foreground/90'>{result.suggestion}</p>
+                  </div>
+                ),
+                duration: 20000,
+              });
+            } catch (error) {
+              toast({
+                id,
+                variant: "destructive",
+                title: `Unhealthy Container Alert: ${container.name}`,
+                description: "Could not fetch AI suggestion.",
+                duration: 10000,
+              })
+            }
+          }
+          showToast();
         }
       });
     }
@@ -473,3 +509,5 @@ export default function ContainerList() {
     </>
   );
 }
+
+    
