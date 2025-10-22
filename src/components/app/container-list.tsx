@@ -168,8 +168,8 @@ const ContainerGridCard = ({ container, hasAlert, onStop, onRestart, onDelete, o
                     <span className={cn("w-3 h-3 rounded-full", statusInfo.color)}></span>
                     <span className="capitalize">{statusInfo.label}</span>
                      {hasAlert && (
-                        <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive animate-pulse" onClick={(e) => { e.stopPropagation(); onShowSuggestion(container); }}>
-                            <ShieldAlert className="h-4 w-4" />
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive animate-pulse hover:bg-destructive/10" onClick={(e) => { e.stopPropagation(); onShowSuggestion(container); }}>
+                            <ShieldAlert className="h-5 w-5" />
                         </Button>
                     )}
                 </div>
@@ -456,8 +456,8 @@ export default function ContainerList() {
                               <span className="capitalize">{container.status}</span>
                             </Badge>
                              {hasAlert && (
-                                <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive animate-pulse" onClick={(e) => { e.stopPropagation(); handleShowSuggestion(container); }}>
-                                    <ShieldAlert className="h-4 w-4" />
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive animate-pulse hover:bg-destructive/10" onClick={(e) => { e.stopPropagation(); handleShowSuggestion(container); }}>
+                                    <ShieldAlert className="h-5 w-5" />
                                 </Button>
                             )}
                           </div>
@@ -570,5 +570,7 @@ export default function ContainerList() {
     </>
   );
 }
+
+    
 
     
