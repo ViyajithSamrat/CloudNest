@@ -19,13 +19,13 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardFooter, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { MoreVertical, Search, Play, Square, AlertCircle, Trash2, RefreshCw } from 'lucide-react';
+import { MoreVertical, Search, Play, Square, AlertCircle, Trash2, RefreshCw, List, LayoutGrid, Cpu, MemoryStick, Network } from 'lucide-react';
 import { getInitialContainers, updateContainerMetrics } from '@/lib/mock-data';
 import type { Container, ContainerStatus } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -45,23 +45,93 @@ const filterOptions: { label: string; value: ContainerStatus | 'all' }[] = [
     { label: 'Unhealthy', value: 'unhealthy' },
 ];
 
+const getResourceAlertClass = (usage: number, threshold: number = 80) => {
+    if (usage > threshold + 10) return "text-red-500 font-bold";
+    if (usage > threshold) return "text-yellow-500";
+    return "text-foreground/80";
+};
+
+const ContainerGridCard = ({ container, onStop, onRestart, onDelete, onRowClick }: { container: Container, onStop: (id: string) => void, onRestart: (id: string) => void, onDelete: (container: Container) => void, onRowClick: (container: Container) => void }) => {
+    const memUsagePercent = container.memoryLimit > 0 ? (container.memoryUsage / container.memoryLimit) * 100 : 0;
+    const statusInfo = STATUS_MAP[container.status];
+
+    return (
+        <Card className="flex flex-col transition-colors hover:bg-muted/50 cursor-pointer" onClick={() => onRowClick(container)}>
+            <CardHeader className="pb-4">
+                 <div className="flex justify-between items-start">
+                    <div>
+                        <CardTitle className="text-lg">{container.name}</CardTitle>
+                        <CardDescription className="font-mono text-xs pt-1">{container.id}</CardDescription>
+                    </div>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon" className="w-8 h-8 -mt-2 -mr-2" onClick={(e) => e.stopPropagation()}>
+                                <MoreVertical className="w-4 h-4" />
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+                            <DropdownMenuItem onClick={() => onRestart(container.id)} disabled={container.status === 'running'}>
+                                <RefreshCw className="mr-2 h-4 w-4" /> Restart
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => onStop(container.id)} disabled={container.status === 'stopped'}>
+                                <Square className="mr-2 h-4 w-4" /> Stop
+                            </DropdownMenuItem>
+                            <DropdownMenuItem className="text-destructive" onClick={() => onDelete(container)}>
+                                <Trash2 className="mr-2 h-4 w-4" /> Delete
+                            </DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                </div>
+            </CardHeader>
+            <CardContent className="flex-1 space-y-4">
+                 <div className="flex items-center gap-2 text-sm">
+                    <span className={cn("w-3 h-3 rounded-full", statusInfo.color)}></span>
+                    <span className="capitalize">{statusInfo.label}</span>
+                </div>
+                 <p className="text-sm text-muted-foreground truncate">
+                    {container.image}
+                </p>
+                <div className="space-y-3 pt-2">
+                    <div className="flex items-center gap-2 text-sm">
+                        <Cpu className="w-4 h-4 text-muted-foreground" />
+                        <Progress value={container.cpuUsage} className="w-full h-2" />
+                        <span className={cn("font-mono w-14 text-right", getResourceAlertClass(container.cpuUsage))}>
+                            {container.cpuUsage.toFixed(1)}%
+                        </span>
+                    </div>
+                    <div className="flex items-center gap-2 text-sm">
+                        <MemoryStick className="w-4 h-4 text-muted-foreground" />
+                        <Progress value={memUsagePercent} className="w-full h-2" />
+                        <span className={cn("font-mono w-32 text-right", getResourceAlertClass(memUsagePercent))}>
+                            {container.memoryUsage.toFixed(0)}/{container.memoryLimit}MB
+                        </span>
+                    </div>
+                     <div className="flex items-center gap-2 text-sm">
+                        <Network className="w-4 h-4 text-muted-foreground" />
+                        <div className="text-muted-foreground font-mono">
+                           {container.networkIO.in.toFixed(1)}KB / {container.networkIO.out.toFixed(1)}KB
+                        </div>
+                    </div>
+                </div>
+            </CardContent>
+        </Card>
+    )
+}
+
 export default function ContainerList() {
   const [containers, setContainers] = useState<Container[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<ContainerStatus | 'all'>('all');
   const [selectedContainer, setSelectedContainer] = useState<Container | null>(null);
   const [containerToDelete, setContainerToDelete] = useState<Container | null>(null);
+  const [layout, setLayout] = useState<'list' | 'grid'>('list');
   const { toast } = useToast();
 
   useEffect(() => {
-    // Initial data load is now synchronous and static to prevent hydration mismatch.
     setContainers(getInitialContainers());
-
-    // Dynamic updates start after the component has mounted.
     const interval = setInterval(() => {
       setContainers(prevContainers => updateContainerMetrics(prevContainers));
     }, 2000);
-
     return () => clearInterval(interval);
   }, []);
 
@@ -102,12 +172,6 @@ export default function ContainerList() {
       );
   }, [containers, searchQuery, statusFilter]);
   
-  const getResourceAlertClass = (usage: number, threshold: number = 80) => {
-    if (usage > threshold + 10) return "text-red-500 font-bold";
-    if (usage > threshold) return "text-yellow-500";
-    return "text-foreground/80";
-  };
-  
   const handleRowClick = (container: Container) => {
     setSelectedContainer(container);
   };
@@ -140,96 +204,134 @@ export default function ContainerList() {
                       {option.label}
                     </Button>
                   ))}
+                   <div className="flex items-center gap-1 ml-2 rounded-md bg-muted p-1">
+                      <Button
+                        variant={layout === 'list' ? 'secondary' : 'ghost'}
+                        size="icon"
+                        className="h-7 w-7"
+                        onClick={() => setLayout('list')}
+                      >
+                        <List className="w-4 h-4" />
+                      </Button>
+                      <Button
+                        variant={layout === 'grid' ? 'secondary' : 'ghost'}
+                        size="icon"
+                        className="h-7 w-7"
+                        onClick={() => setLayout('grid')}
+                      >
+                        <LayoutGrid className="w-4 h-4" />
+                      </Button>
+                    </div>
                 </div>
               </div>
           </div>
         </CardHeader>
         <CardContent>
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-[120px]">Status</TableHead>
-                  <TableHead>Container</TableHead>
-                  <TableHead>Image</TableHead>
-                  <TableHead>CPU Usage</TableHead>
-                  <TableHead>Memory</TableHead>
-                  <TableHead>Network IO</TableHead>
-                  <TableHead className="text-right w-[50px]">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredContainers.map((container) => {
-                  const memUsagePercent = container.memoryLimit > 0 ? (container.memoryUsage / container.memoryLimit) * 100 : 0;
-                  return (
-                    <TableRow 
-                      key={container.id} 
-                      className="transition-colors hover:bg-muted/50 cursor-pointer"
-                      onClick={() => handleRowClick(container)}
-                    >
-                      <TableCell>
-                        <Badge variant="outline" className="flex items-center gap-2 w-full justify-start py-1 px-2">
-                          <span className={cn("w-3 h-3 rounded-full", STATUS_MAP[container.status].color)}></span>
-                          <span className="capitalize">{container.status}</span>
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <div className="font-medium">{container.name}</div>
-                        <div className="text-xs text-muted-foreground font-mono">{container.id}</div>
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">{container.image}</TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <Progress value={container.cpuUsage} className="w-24 h-2" />
-                          <span className={cn("text-sm font-mono w-14 text-right", getResourceAlertClass(container.cpuUsage))}>
-                            {container.cpuUsage.toFixed(1)}%
-                          </span>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                         <div className="flex items-center gap-2">
-                          <Progress value={memUsagePercent} className="w-24 h-2" />
-                          <span className={cn("text-sm font-mono w-36 text-right", getResourceAlertClass(memUsagePercent))}>
-                            {container.memoryUsage.toFixed(0)} / {container.memoryLimit} MB
-                          </span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="font-mono text-sm text-muted-foreground">
-                        <div>{container.networkIO.in.toFixed(1)}KB / {container.networkIO.out.toFixed(1)}KB</div>
-                      </TableCell>
-                      <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" className="w-8 h-8">
-                              <MoreVertical className="w-4 h-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem onClick={() => handleRestartContainer(container.id)} disabled={container.status === 'running'}>
-                              <RefreshCw className="mr-2 h-4 w-4" /> Restart
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => handleStopContainer(container.id)} disabled={container.status === 'stopped'}>
-                              <Square className="mr-2 h-4 w-4" /> Stop
-                            </DropdownMenuItem>
-                            <DropdownMenuItem className="text-destructive" onClick={() => handleDeleteContainer(container)}>
-                              <Trash2 className="mr-2 h-4 w-4" /> Delete
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+          {layout === 'list' ? (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-[120px]">Status</TableHead>
+                    <TableHead>Container</TableHead>
+                    <TableHead>Image</TableHead>
+                    <TableHead>CPU Usage</TableHead>
+                    <TableHead>Memory</TableHead>
+                    <TableHead>Network IO</TableHead>
+                    <TableHead className="text-right w-[50px]">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredContainers.map((container) => {
+                    const memUsagePercent = container.memoryLimit > 0 ? (container.memoryUsage / container.memoryLimit) * 100 : 0;
+                    return (
+                      <TableRow 
+                        key={container.id} 
+                        className="transition-colors hover:bg-muted/50 cursor-pointer"
+                        onClick={() => handleRowClick(container)}
+                      >
+                        <TableCell>
+                          <Badge variant="outline" className="flex items-center gap-2 w-full justify-start py-1 px-2">
+                            <span className={cn("w-3 h-3 rounded-full", STATUS_MAP[container.status].color)}></span>
+                            <span className="capitalize">{container.status}</span>
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          <div className="font-medium">{container.name}</div>
+                          <div className="text-xs text-muted-foreground font-mono">{container.id}</div>
+                        </TableCell>
+                        <TableCell className="text-muted-foreground">{container.image}</TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <Progress value={container.cpuUsage} className="w-24 h-2" />
+                            <span className={cn("text-sm font-mono w-14 text-right", getResourceAlertClass(container.cpuUsage))}>
+                              {container.cpuUsage.toFixed(1)}%
+                            </span>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                           <div className="flex items-center gap-2">
+                            <Progress value={memUsagePercent} className="w-24 h-2" />
+                            <span className={cn("text-sm font-mono w-36 text-right", getResourceAlertClass(memUsagePercent))}>
+                              {container.memoryUsage.toFixed(0)} / {container.memoryLimit} MB
+                            </span>
+                          </div>
+                        </TableCell>
+                        <TableCell className="font-mono text-sm text-muted-foreground">
+                          <div>{container.networkIO.in.toFixed(1)}KB / {container.networkIO.out.toFixed(1)}KB</div>
+                        </TableCell>
+                        <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" size="icon" className="w-8 h-8">
+                                <MoreVertical className="w-4 h-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem onClick={() => handleRestartContainer(container.id)} disabled={container.status === 'running'}>
+                                <RefreshCw className="mr-2 h-4 w-4" /> Restart
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => handleStopContainer(container.id)} disabled={container.status === 'stopped'}>
+                                <Square className="mr-2 h-4 w-4" /> Stop
+                              </DropdownMenuItem>
+                              <DropdownMenuItem className="text-destructive" onClick={() => handleDeleteContainer(container)}>
+                                <Trash2 className="mr-2 h-4 w-4" /> Delete
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                  {filteredContainers.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={7} className="h-24 text-center">
+                        No containers found.
                       </TableCell>
                     </TableRow>
-                  );
-                })}
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          ) : (
+             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                {filteredContainers.map(container => (
+                    <ContainerGridCard 
+                        key={container.id} 
+                        container={container} 
+                        onStop={handleStopContainer}
+                        onRestart={handleRestartContainer}
+                        onDelete={handleDeleteContainer}
+                        onRowClick={handleRowClick}
+                    />
+                ))}
                 {filteredContainers.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={7} className="h-24 text-center">
-                      No containers found.
-                    </TableCell>
-                  </TableRow>
+                    <div className="col-span-full h-24 flex items-center justify-center text-center">
+                      <p>No containers found.</p>
+                    </div>
                 )}
-              </TableBody>
-            </Table>
-          </div>
+             </div>
+          )}
         </CardContent>
       </Card>
       <ContainerDetailPanel 
@@ -256,3 +358,5 @@ export default function ContainerList() {
     </>
   );
 }
+
+    
