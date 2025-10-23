@@ -1,3 +1,4 @@
+
 import type { Container, ContainerStatus } from '@/lib/types';
 
 const containerNames = [
@@ -83,13 +84,18 @@ export const updateContainerMetrics = (containers: Container[]): Container[] => 
     }
     
     // Regular metric fluctuations for all other containers
-    let newCpuUsage = container.cpuUsage + (Math.random() - 0.5) * 25;
-    if (newCpuUsage < 5) newCpuUsage = 5 + Math.random() * 15;
-    if (newCpuUsage > 85) newCpuUsage = 80 - Math.random() * 20;
+    // Introduce larger, more dramatic swings for visual effect
+    const cpuSwing = 50;
+    let newCpuUsage = container.cpuUsage + (Math.random() - 0.5) * cpuSwing;
+    // Clamp values to prevent them from going out of bounds
+    if (newCpuUsage < 10) newCpuUsage = 10 + Math.random() * 20;
+    if (newCpuUsage > 90) newCpuUsage = 80 - Math.random() * 20;
     
-    let newMemoryUsage = container.memoryUsage + (Math.random() - 0.5) * (container.memoryLimit * 0.2);
-    if (newMemoryUsage < container.memoryLimit * 0.1) newMemoryUsage = container.memoryLimit * (0.1 + Math.random() * 0.15);
-    if (newMemoryUsage > container.memoryLimit * 0.85) newMemoryUsage = container.memoryLimit * (0.8 - Math.random() * 0.15);
+    const memSwing = container.memoryLimit * 0.4; // 40% swing
+    let newMemoryUsage = container.memoryUsage + (Math.random() - 0.5) * memSwing;
+    // Clamp values
+    if (newMemoryUsage < container.memoryLimit * 0.1) newMemoryUsage = container.memoryLimit * (0.1 + Math.random() * 0.2);
+    if (newMemoryUsage > container.memoryLimit * 0.9) newMemoryUsage = container.memoryLimit * (0.8 - Math.random() * 0.2);
 
     const newNetworkIn = container.networkIO.in + (Math.random() - 0.48) * 50;
     const newNetworkOut = container.networkIO.out + (Math.random() - 0.48) * 30;

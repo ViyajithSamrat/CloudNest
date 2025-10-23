@@ -1,4 +1,5 @@
 
+
 "use client"
 
 import type { Container, ContainerStatus } from "@/lib/types";
@@ -220,8 +221,8 @@ const PerformanceTab = ({ container }: { container: Container }) => {
                                 dataKey="time"
                                 tickLine={false}
                                 axisLine={false}
+                                tick={false}
                                 tickMargin={8}
-                                tickFormatter={(value) => value.slice(-5)}
                             />
                             <YAxis
                                 tickLine={false}
@@ -253,12 +254,12 @@ const PerformanceTab = ({ container }: { container: Container }) => {
                     <ChartContainer config={memoryChartConfig} className="h-[200px] w-full">
                         <LineChart accessibilityLayer data={data} margin={{ top: 5, right: 20, left: -10, bottom: 5 }}>
                             <CartesianGrid vertical={false} />
-                            <XAxis
+                             <XAxis
                                 dataKey="time"
                                 tickLine={false}
                                 axisLine={false}
+                                tick={false}
                                 tickMargin={8}
-                                tickFormatter={(value) => value.slice(-5)}
                             />
                              <YAxis
                                 tickLine={false}
