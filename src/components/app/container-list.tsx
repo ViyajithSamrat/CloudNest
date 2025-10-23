@@ -36,13 +36,15 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { MoreVertical, Search, Play, Square, AlertCircle, Trash2, RefreshCw, List, LayoutGrid, Cpu, MemoryStick, Network, PlusCircle, ShieldAlert } from 'lucide-react';
+import { MoreVertical, Search, Play, Square, AlertCircle, Trash2, RefreshCw, List, LayoutGrid, Cpu, MemoryStick, Network, PlusCircle, ShieldAlert, BrainCircuit } from 'lucide-react';
 import { getInitialContainers, updateContainerMetrics } from '@/lib/mock-data';
 import type { Container, ContainerStatus } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import ContainerDetailPanel from './container-detail-panel';
 import { getContainerSuggestion } from '@/ai/flows/container-suggestions';
+import { Skeleton } from '../ui/skeleton';
+import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
 
 const STATUS_MAP: Record<ContainerStatus, { color: string; icon: React.ReactNode; label: string }> = {
   running: { color: 'bg-green-500', icon: <Play className="w-3 h-3" />, label: 'Running' },
@@ -63,7 +65,73 @@ const getResourceAlertClass = (usage: number, threshold: number = 80) => {
     return "text-foreground/80";
 };
 
-const ContainerGridCard = ({ container, onStop, onRestart, onDelete, onRowClick }: { container: Container, onStop: (id: string) => void, onRestart: (id: string) => void, onDelete: (container: Container) => void, onRowClick: (container: Container) => void }) => {
+const SuggestionDialog = ({ container, open, onOpenChange }: { container: Container | null, open: boolean, onOpenChange: (open: boolean) => void }) => {
+    const [suggestion, setSuggestion] = useState<string | null>(null);
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (open && container && !suggestion && !loading) {
+            const fetchSuggestion = async () => {
+                setLoading(true);
+                setError(null);
+                try {
+                    const result = await getContainerSuggestion({
+                        name: container.name,
+                        image: container.image,
+                        cpuUsage: container.cpuUsage,
+                        memoryUsage: container.memoryUsage,
+                        memoryLimit: container.memoryLimit
+                    });
+                    setSuggestion(result.suggestion);
+                } catch (e) {
+                    setError("Failed to get AI suggestion. Please try again later.");
+                    console.error(e);
+                } finally {
+                    setLoading(false);
+                }
+            };
+            fetchSuggestion();
+        } else if (!open) {
+            // Reset on close
+            setSuggestion(null);
+            setLoading(false);
+            setError(null);
+        }
+    }, [container, open, suggestion, loading]);
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle className="flex items-center gap-2">
+                        <BrainCircuit className="text-accent"/>
+                        AI Suggestion for {container?.name}
+                    </DialogTitle>
+                     <DialogDescription>
+                        Based on the current metrics, here is a suggestion to resolve the issue.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="py-4">
+                     {loading && (
+                        <div className="space-y-2">
+                           <Skeleton className="h-4 w-full" />
+                           <Skeleton className="h-4 w-3/4" />
+                        </div>
+                    )}
+                    {error && <Alert variant="destructive"><AlertTitle>Error</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
+                    {suggestion && <p className="text-foreground/90">{suggestion}</p>}
+                </div>
+                <DialogFooter>
+                    <Button onClick={() => onOpenChange(false)}>Close</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    )
+
+}
+
+const ContainerGridCard = ({ container, onStop, onRestart, onDelete, onRowClick, onShowSuggestion }: { container: Container, onStop: (id: string) => void, onRestart: (id: string) => void, onDelete: (container: Container) => void, onRowClick: (container: Container) => void, onShowSuggestion: (container: Container) => void }) => {
     const memUsagePercent = container.memoryLimit > 0 ? (container.memoryUsage / container.memoryLimit) * 100 : 0;
     const statusInfo = STATUS_MAP[container.status];
 
@@ -100,7 +168,7 @@ const ContainerGridCard = ({ container, onStop, onRestart, onDelete, onRowClick 
                     <span className={cn("w-3 h-3 rounded-full", statusInfo.color)}></span>
                     <span className="capitalize">{statusInfo.label}</span>
                      {container.status === 'unhealthy' && (
-                        <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive animate-pulse hover:bg-destructive/10" onClick={(e) => { e.stopPropagation(); }}>
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive animate-pulse hover:bg-destructive/10" onClick={(e) => { e.stopPropagation(); onShowSuggestion(container); }}>
                             <ShieldAlert className="h-5 w-5" />
                         </Button>
                     )}
@@ -209,50 +277,17 @@ export default function ContainerList() {
   const [statusFilter, setStatusFilter] = useState<ContainerStatus | 'all'>('all');
   const [selectedContainer, setSelectedContainer] = useState<Container | null>(null);
   const [containerToDelete, setContainerToDelete] = useState<Container | null>(null);
+  const [suggestionContainer, setSuggestionContainer] = useState<Container | null>(null);
   const [layout, setLayout] = useState<'list' | 'list'>('list');
   const { toast } = useToast();
-  const previousContainersRef = useRef<Container[]>([]);
 
   useEffect(() => {
     setContainers(getInitialContainers());
     const interval = setInterval(() => {
-      setContainers(prevContainers => {
-        previousContainersRef.current = prevContainers;
-        return updateContainerMetrics(prevContainers);
-      });
+      setContainers(prevContainers => updateContainerMetrics(prevContainers));
     }, 2000);
     return () => clearInterval(interval);
   }, []);
-
-  useEffect(() => {
-    const previousContainers = previousContainersRef.current;
-    if (previousContainers.length > 0) {
-      containers.forEach(async (container) => {
-        const prevContainer = previousContainers.find(p => p.id === container.id);
-        if (prevContainer && prevContainer.status !== 'unhealthy' && container.status === 'unhealthy') {
-            const suggestionResult = await getContainerSuggestion({
-                name: container.name,
-                image: container.image,
-                cpuUsage: container.cpuUsage,
-                memoryUsage: container.memoryUsage,
-                memoryLimit: container.memoryLimit,
-            });
-
-            toast({
-                variant: 'destructive',
-                title: `Container Unhealthy: ${container.name}`,
-                description: (
-                    <div>
-                        <p className="font-bold">AI Suggestion:</p>
-                        <p>{suggestionResult.suggestion}</p>
-                    </div>
-                ),
-                duration: 9000,
-            });
-        }
-      });
-    }
-  }, [containers, toast]);
 
   const handleStopContainer = (containerId: string) => {
     setContainers(prev => prev.map(c => c.id === containerId ? { ...c, status: 'stopped', cpuUsage: 0, memoryUsage: 0, networkIO: { in: 0, out: 0 } } : c));
@@ -309,6 +344,10 @@ export default function ContainerList() {
   
   const handleRowClick = (container: Container) => {
     setSelectedContainer(container);
+  };
+
+  const handleShowSuggestion = (container: Container) => {
+    setSuggestionContainer(container);
   };
 
   return (
@@ -393,7 +432,7 @@ export default function ContainerList() {
                               <span className="capitalize">{container.status}</span>
                             </Badge>
                              {container.status === 'unhealthy' && (
-                                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive animate-pulse hover:bg-destructive/10" onClick={(e) => { e.stopPropagation(); }}>
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive animate-pulse hover:bg-destructive/10" onClick={(e) => { e.stopPropagation(); handleShowSuggestion(container); }}>
                                     <ShieldAlert className="h-5 w-5" />
                                 </Button>
                             )}
@@ -466,6 +505,7 @@ export default function ContainerList() {
                         onRestart={handleRestartContainer}
                         onDelete={handleDeleteContainer}
                         onRowClick={handleRowClick}
+                        onShowSuggestion={handleShowSuggestion}
                     />
                 ))}
                 {filteredContainers.length === 0 && (
@@ -481,6 +521,11 @@ export default function ContainerList() {
         container={selectedContainer} 
         onClose={() => setSelectedContainer(null)} 
       />
+       <SuggestionDialog 
+        container={suggestionContainer}
+        open={suggestionContainer !== null}
+        onOpenChange={(open) => !open && setSuggestionContainer(null)}
+       />
 
       <AlertDialog open={containerToDelete !== null} onOpenChange={(isOpen) => !isOpen && setContainerToDelete(null)}>
         <AlertDialogContent>
@@ -501,3 +546,6 @@ export default function ContainerList() {
     </>
   );
 }
+
+
+    
