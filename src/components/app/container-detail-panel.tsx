@@ -19,7 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { Play, Square, AlertCircle, Cpu, MemoryStick, Network, BrainCircuit, Terminal, LineChart as LineChartIcon, FileJson, Lightbulb, ShieldAlert } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { getContainerSuggestion } from "@/ai/flows/container-suggestions";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
 import { Skeleton } from "../ui/skeleton";
@@ -124,25 +124,69 @@ const AITipsTab = ({ container }: { container: Container }) => {
 
 const PerformanceTab = ({ container }: { container: Container }) => {
     const [data, setData] = useState<{ time: string, cpu: number, memory: number }[]>([]);
+    const lastCpu = useRef(container.cpuUsage);
+    const lastMemory = useRef(container.memoryUsage);
+
+     useEffect(() => {
+        // Reset data when container changes
+        lastCpu.current = container.cpuUsage;
+        lastMemory.current = container.memoryUsage;
+        setData([]);
+
+        if (container.status === 'stopped') return;
+
+        // Base update from the main 2-second interval
+        const now = new Date();
+        const time = `${now.getHours()}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`;
+        
+        setData(prevData => {
+            const newData = [...prevData, {
+                time,
+                cpu: container.cpuUsage,
+                memory: container.memoryUsage
+            }];
+            if (newData.length > 30) {
+                return newData.slice(newData.length - 30);
+            }
+            return newData;
+        });
+
+    }, [container.cpuUsage, container.memoryUsage, container.status, container.id]);
 
     useEffect(() => {
-        if(container.status !== 'stopped') {
+        // High-frequency updates for visual fluctuation
+        if (container.status === 'stopped') return;
+
+        const interval = setInterval(() => {
             const now = new Date();
             const time = `${now.getHours()}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`;
-            
+
+            // Simulate small, rapid fluctuations around the last known value
+            const cpuFluctuation = lastCpu.current * 0.1 * (Math.random() - 0.5);
+            let nextCpu = lastCpu.current + cpuFluctuation;
+            nextCpu = Math.max(0, Math.min(100, nextCpu)); // Clamp between 0 and 100
+
+            const memFluctuation = lastMemory.current * 0.1 * (Math.random() - 0.5);
+            let nextMemory = lastMemory.current + memFluctuation;
+            nextMemory = Math.max(0, Math.min(container.memoryLimit, nextMemory)); // Clamp
+
             setData(prevData => {
                 const newData = [...prevData, {
                     time,
-                    cpu: container.cpuUsage,
-                    memory: container.memoryUsage
+                    cpu: parseFloat(nextCpu.toFixed(1)),
+                    memory: parseFloat(nextMemory.toFixed(1))
                 }];
-                if (newData.length > 30) {
-                    return newData.slice(newData.length - 30);
+                if (newData.length > 50) { // Keep a larger buffer for smooth animation
+                    return newData.slice(newData.length - 50);
                 }
                 return newData;
             });
-        }
-    }, [container.cpuUsage, container.memoryUsage, container.status]);
+
+        }, 200); // Update every 200ms for a smooth, real-time feel
+
+        return () => clearInterval(interval);
+    }, [container.status, container.memoryLimit, container.id]);
+
 
     const cpuChartConfig = {
         cpu: {
@@ -170,7 +214,7 @@ const PerformanceTab = ({ container }: { container: Container }) => {
                 </CardHeader>
                 <CardContent>
                     <ChartContainer config={cpuChartConfig} className="h-[200px] w-full">
-                        <LineChart accessibilityLayer data={data}>
+                        <LineChart accessibilityLayer data={data} margin={{ top: 5, right: 20, left: -10, bottom: 5 }}>
                             <CartesianGrid vertical={false} />
                             <XAxis
                                 dataKey="time"
@@ -184,6 +228,7 @@ const PerformanceTab = ({ container }: { container: Container }) => {
                                 axisLine={false}
                                 tickMargin={8}
                                 unit="%"
+                                domain={[0, 100]}
                             />
                              <ChartTooltip
                                 cursor={false}
@@ -191,7 +236,7 @@ const PerformanceTab = ({ container }: { container: Container }) => {
                                 />
                             <Line
                                 dataKey="cpu"
-                                type="natural"
+                                type="monotone"
                                 stroke="var(--color-cpu)"
                                 strokeWidth={2}
                                 dot={false}
@@ -206,7 +251,7 @@ const PerformanceTab = ({ container }: { container: Container }) => {
                 </CardHeader>
                 <CardContent>
                     <ChartContainer config={memoryChartConfig} className="h-[200px] w-full">
-                        <LineChart accessibilityLayer data={data}>
+                        <LineChart accessibilityLayer data={data} margin={{ top: 5, right: 20, left: -10, bottom: 5 }}>
                             <CartesianGrid vertical={false} />
                             <XAxis
                                 dataKey="time"
@@ -220,6 +265,7 @@ const PerformanceTab = ({ container }: { container: Container }) => {
                                 axisLine={false}
                                 tickMargin={8}
                                 unit=" MB"
+                                domain={[0, container.memoryLimit]}
                             />
                             <ChartTooltip
                                 cursor={false}
@@ -227,7 +273,7 @@ const PerformanceTab = ({ container }: { container: Container }) => {
                                 />
                             <Line
                                 dataKey="memory"
-                                type="natural"
+                                type="monotone"
                                 stroke="var(--color-memory)"
                                 strokeWidth={2}
                                 dot={false}
@@ -309,5 +355,3 @@ export default function ContainerDetailPanel({ container, onClose }: ContainerDe
     </Dialog>
   );
 }
-
-    
