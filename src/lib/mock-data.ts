@@ -83,16 +83,16 @@ export const updateContainerMetrics = (containers: Container[]): Container[] => 
     }
     
     // Regular metric fluctuations for all other containers
-    let newCpuUsage = container.cpuUsage + (Math.random() - 0.5) * 5;
-    if (newCpuUsage < 0) newCpuUsage = 0;
-    if (newCpuUsage > 80) newCpuUsage = 80; // Clamp normal usage
+    let newCpuUsage = container.cpuUsage + (Math.random() - 0.5) * 15;
+    if (newCpuUsage < 5) newCpuUsage = 5 + Math.random() * 10;
+    if (newCpuUsage > 80) newCpuUsage = 75 - Math.random() * 10; // Clamp normal usage
     
-    let newMemoryUsage = container.memoryUsage + (Math.random() - 0.5) * (container.memoryLimit * 0.05);
-    if (newMemoryUsage < 0) newMemoryUsage = 0;
-    if (newMemoryUsage > container.memoryLimit * 0.8) newMemoryUsage = container.memoryLimit * 0.8; // Clamp normal usage
+    let newMemoryUsage = container.memoryUsage + (Math.random() - 0.5) * (container.memoryLimit * 0.15);
+    if (newMemoryUsage < container.memoryLimit * 0.1) newMemoryUsage = container.memoryLimit * (0.1 + Math.random() * 0.1);
+    if (newMemoryUsage > container.memoryLimit * 0.8) newMemoryUsage = container.memoryLimit * (0.75 - Math.random() * 0.1); // Clamp normal usage
 
-    const newNetworkIn = container.networkIO.in + (Math.random() - 0.4) * 10;
-    const newNetworkOut = container.networkIO.out + (Math.random() - 0.4) * 5;
+    const newNetworkIn = container.networkIO.in + (Math.random() - 0.45) * 30;
+    const newNetworkOut = container.networkIO.out + (Math.random() - 0.45) * 20;
 
     // A container that is not part of the demo-forced unhealthy cycle should be 'running'
     // unless its own metrics push it into unhealthy territory
@@ -121,5 +121,3 @@ export const updateContainerMetrics = (containers: Container[]): Container[] => 
     };
   });
 };
-
-    
