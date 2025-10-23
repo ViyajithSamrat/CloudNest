@@ -17,13 +17,13 @@ import {
 } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { Play, Square, AlertCircle, Cpu, MemoryStick, Network, BrainCircuit, Terminal, LineChart, FileJson, Lightbulb, ShieldAlert } from 'lucide-react';
+import { Play, Square, AlertCircle, Cpu, MemoryStick, Network, BrainCircuit, Terminal, LineChart as LineChartIcon, FileJson, Lightbulb, ShieldAlert } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { useEffect, useState } from "react";
 import { getContainerSuggestion } from "@/ai/flows/container-suggestions";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
 import { Skeleton } from "../ui/skeleton";
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Line, LineChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ChartConfig, ChartContainer, ChartTooltip, ChartTooltipContent } from "../ui/chart";
 
 type ContainerDetailPanelProps = {
@@ -170,7 +170,7 @@ const PerformanceTab = ({ container }: { container: Container }) => {
                 </CardHeader>
                 <CardContent>
                     <ChartContainer config={cpuChartConfig} className="h-[200px] w-full">
-                        <AreaChart accessibilityLayer data={data}>
+                        <LineChart accessibilityLayer data={data}>
                             <CartesianGrid vertical={false} />
                             <XAxis
                                 dataKey="time"
@@ -189,14 +189,14 @@ const PerformanceTab = ({ container }: { container: Container }) => {
                                 cursor={false}
                                 content={<ChartTooltipContent indicator="line" />}
                                 />
-                            <Area
+                            <Line
                                 dataKey="cpu"
                                 type="natural"
-                                fill="var(--color-cpu)"
-                                fillOpacity={0.4}
                                 stroke="var(--color-cpu)"
+                                strokeWidth={2}
+                                dot={false}
                             />
-                        </AreaChart>
+                        </LineChart>
                     </ChartContainer>
                 </CardContent>
             </Card>
@@ -206,7 +206,7 @@ const PerformanceTab = ({ container }: { container: Container }) => {
                 </CardHeader>
                 <CardContent>
                     <ChartContainer config={memoryChartConfig} className="h-[200px] w-full">
-                        <AreaChart accessibilityLayer data={data}>
+                        <LineChart accessibilityLayer data={data}>
                             <CartesianGrid vertical={false} />
                             <XAxis
                                 dataKey="time"
@@ -225,14 +225,14 @@ const PerformanceTab = ({ container }: { container: Container }) => {
                                 cursor={false}
                                 content={<ChartTooltipContent indicator="line" />}
                                 />
-                            <Area
+                            <Line
                                 dataKey="memory"
                                 type="natural"
-                                fill="var(--color-memory)"
-                                fillOpacity={0.4}
                                 stroke="var(--color-memory)"
+                                strokeWidth={2}
+                                dot={false}
                             />
-                        </AreaChart>
+                        </LineChart>
                     </ChartContainer>
                 </CardContent>
             </Card>
@@ -266,7 +266,7 @@ export default function ContainerDetailPanel({ container, onClose }: ContainerDe
             <Tabs defaultValue="overview" className="flex-1 flex flex-col">
               <TabsList className="mx-6 mt-4">
                 <TabsTrigger value="overview">Overview</TabsTrigger>
-                <TabsTrigger value="performance"><LineChart className="mr-2"/>Performance</TabsTrigger>
+                <TabsTrigger value="performance"><LineChartIcon className="mr-2"/>Performance</TabsTrigger>
                 <TabsTrigger value="logs"><Terminal className="mr-2"/>Logs</TabsTrigger>
                 <TabsTrigger value="inspect"><FileJson className="mr-2"/>Inspect</TabsTrigger>
                 <TabsTrigger value="environment">Environment</TabsTrigger>
@@ -309,3 +309,5 @@ export default function ContainerDetailPanel({ container, onClose }: ContainerDe
     </Dialog>
   );
 }
+
+    

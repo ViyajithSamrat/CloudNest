@@ -297,16 +297,30 @@ export default function ContainerList() {
   useEffect(() => {
     const previousContainers = previousContainersRef.current;
     if (previousContainers.length > 0) {
-      const newAlerts: string[] = [];
-      containers.forEach(container => {
+      containers.forEach(async (container) => {
         const prevContainer = previousContainers.find(p => p.id === container.id);
         if (prevContainer && prevContainer.status !== 'unhealthy' && container.status === 'unhealthy') {
-            newAlerts.push(container.id);
+            const suggestionResult = await getContainerSuggestion({
+                name: container.name,
+                image: container.image,
+                cpuUsage: container.cpuUsage,
+                memoryUsage: container.memoryUsage,
+                memoryLimit: container.memoryLimit,
+            });
+
+            toast({
+                variant: 'destructive',
+                title: `Container Unhealthy: ${container.name}`,
+                description: (
+                    <div>
+                        <p className="font-bold">AI Suggestion:</p>
+                        <p>{suggestionResult.suggestion}</p>
+                    </div>
+                ),
+                duration: 9000,
+            });
         }
       });
-      if (newAlerts.length > 0) {
-        setUnhealthyAlerts(prev => [...new Set([...prev, ...newAlerts])]);
-      }
     }
   }, [containers, toast]);
 
@@ -570,6 +584,8 @@ export default function ContainerList() {
     </>
   );
 }
+
+    
 
     
 
