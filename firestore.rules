@@ -1,0 +1,92 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * CLOUDNEST SECURITY RULES (PROTOTYPING MODE)
+     * 
+     * Core Philosophy:
+     * This ruleset enforces a strict User-Ownership model. All data is architected to be 
+     * fundamentally private, where access is granted only to the authenticated user 
+     * who "owns" the specific data branch or document.
+     * 
+     * Data Structure:
+     * The database follows a hierarchical structure starting with root-level user profiles 
+     * at `/users/{userId}`. User-specific data, such as cloud infrastructure 
+     * recommendations, is stored in nested subcollections under the corresponding user.
+     * 
+     * Key Security Decisions:
+     * 1. Path-Based Authorization: All paths include a `{userId}` wildcard that must 
+     *    match the authenticated user's UID (`request.auth.uid`).
+     * 2. Denormalized Context: Documents (like CloudRecommendations) include a 
+     *    denormalized `userId` field. This allows for fast, independent authorization 
+     *    checks without performing cross-document `get()` lookups.
+     * 3. Relational Integrity: On document creation, the rules enforce that internal 
+     *    ID and owner fields match the Firestore path parameters.
+     * 4. Prototyping Flexibility: While ownership is strictly enforced, the schema 
+     *    (field types and non-relational properties) is flexible to allow for rapid 
+     *    iteration of the recommendation engine.
+     */
+
+    // --- Global Helper Functions ---
+
+    /** @description Checks if the request is from an authenticated user. */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /** @description Checks if the authenticated user's UID matches the provided userId. */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /** @description Ensures the document exists and the authenticated user is the owner. */
+    function isExistingOwner(userId) {
+      return resource != null && isOwner(userId);
+    }
+
+    // --- Collection Rules ---
+
+    /**
+     * @description Rules for individual user profiles. Access is strictly owner-only.
+     * @path /users/{userId}
+     * @allow (get) If the user is signed in and requesting their own UID.
+     * @deny (list) If a user attempts to browse all user profiles.
+     * @principle Restricts access to a user's own data tree and validates path/data consistency.
+     */
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      
+      allow create: if isOwner(userId) 
+        && request.resource.data.id == userId;
+      
+      allow update: if isExistingOwner(userId) 
+        && request.resource.data.id == resource.data.id;
+      
+      allow delete: if isExistingOwner(userId);
+
+      /**
+       * @description Rules for cloud recommendations. Subcollection of UserProfile.
+       * @path /users/{userId}/recommendations/{projectName}
+       * @allow (create) If userId in data and path match auth.uid.
+       * @deny (update) If the user attempts to change the owner (userId) or project ID.
+       * @principle Enforces strict ownership and denormalized relational integrity.
+       */
+      match /recommendations/{projectName} {
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) 
+          && request.resource.data.userId == userId 
+          && request.resource.data.id == projectName;
+
+        allow update: if isExistingOwner(userId) 
+          && request.resource.data.userId == resource.data.userId 
+          && request.resource.data.id == resource.data.id;
+
+        allow delete: if isExistingOwner(userId);
+      }
+    }
+  }
+}
