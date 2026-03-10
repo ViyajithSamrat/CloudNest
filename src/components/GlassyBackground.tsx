@@ -1,8 +1,16 @@
 "use client";
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 
 export function GlassyBackground() {
+  const [columnScales, setColumnScales] = useState<number[]>([]);
+
+  useEffect(() => {
+    // Generate random scales only on the client after hydration to avoid mismatches
+    const scales = Array.from({ length: 24 }).map(() => 0.8 + Math.random() * 0.4);
+    setColumnScales(scales);
+  }, []);
+
   return (
     <div className="fixed inset-0 -z-20 overflow-hidden pointer-events-none bg-[#050508]">
       {/* The Column Frame */}
@@ -13,7 +21,8 @@ export function GlassyBackground() {
             className="glassy-column" 
             style={{ 
               opacity: Math.max(0.2, 1 - Math.abs(i - 11.5) / 12),
-              transform: `scaleY(${0.8 + Math.random() * 0.4})`,
+              transform: columnScales[i] ? `scaleY(${columnScales[i]})` : 'scaleY(1)',
+              transition: 'transform 1s ease-out',
             }} 
           />
         ))}
