@@ -56,7 +56,7 @@ export function MultiStepForm() {
       </div>
 
       <GlassCard 
-        className="border-white/5 bg-[#0D0D14] p-10 rounded-[2.5rem] shadow-2xl overflow-hidden relative"
+        className="border-white/5 bg-[#0D0D14]/80 backdrop-blur-xl p-10 rounded-[2.5rem] shadow-2xl overflow-hidden relative"
       >
         <div className="absolute top-0 right-0 w-64 h-64 bg-primary/5 blur-[100px] -z-10" />
         
@@ -134,9 +134,9 @@ export function MultiStepForm() {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="free_tier">Max Free Tier Usage</SelectItem>
-                      <SelectItem value="&lt;$20">Economy (&lt;$20/mo)</SelectItem>
-                      <SelectItem value="$20-$100">Standard ($20-$100/mo)</SelectItem>
-                      <SelectItem value="$100+">Enterprise ($100+/mo)</SelectItem>
+                      <SelectItem value="less_than_20">Economy (&lt;$20/mo)</SelectItem>
+                      <SelectItem value="20_100">Standard ($20-$100/mo)</SelectItem>
+                      <SelectItem value="100_plus">Enterprise ($100+/mo)</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
