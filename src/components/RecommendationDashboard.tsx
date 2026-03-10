@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useCloudNestStore } from "@/lib/store/useCloudNestStore";
@@ -16,7 +15,8 @@ import {
   RotateCcw,
   ArrowRight,
   ShieldCheck,
-  Cpu
+  Cpu,
+  Globe
 } from "lucide-react";
 
 export function RecommendationDashboard() {
@@ -25,165 +25,149 @@ export function RecommendationDashboard() {
   if (!recommendation) return null;
 
   return (
-    <div className="space-y-8 py-8 animate-in fade-in duration-700">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-white/10 pb-6">
-        <div>
-          <h1 className="font-headline text-3xl font-bold tracking-tight mb-2">
-            Infrastructure Recommendation for <span className="text-primary">{recommendation.project_name}</span>
+    <div className="space-y-10 py-12 animate-in fade-in duration-700 max-w-6xl mx-auto">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div className="space-y-1">
+          <Badge variant="outline" className="text-secondary border-secondary/20 bg-secondary/5 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest">
+            Audit Complete
+          </Badge>
+          <h1 className="font-headline text-4xl font-bold tracking-tighter">
+            Strategy for <span className="text-primary">{recommendation.project_name}</span>
           </h1>
-          <p className="text-muted-foreground max-w-2xl">
+          <p className="text-muted-foreground text-lg max-w-3xl leading-relaxed">
             {recommendation.summary}
           </p>
         </div>
-        <Button variant="outline" className="border-white/10 shrink-0" onClick={reset}>
-          <RotateCcw className="w-4 h-4 mr-2" /> Start Over
+        <Button 
+          variant="outline" 
+          className="rounded-2xl border-white/10 h-14 px-8 bg-white/5 hover:bg-white/10" 
+          onClick={reset}
+        >
+          <RotateCcw className="w-4 h-4 mr-2" /> New Strategy
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {/* Main Recommendation */}
-        <GlassCard 
-          title="Cloud Provider" 
-          subtitle="Top Match" 
-          className="md:col-span-1"
-          icon={<Cloud />}
-        >
-          <div className="flex items-center gap-3 mb-4">
-            <Badge className="bg-primary hover:bg-primary text-white text-lg px-4 py-1">
-              {recommendation.recommendation.cloud_provider}
-            </Badge>
-          </div>
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            {recommendation.recommendation.provider_reason}
-          </p>
-        </GlassCard>
-
-        <GlassCard 
-          title="Compute & Service" 
-          subtitle="Core Architecture" 
-          className="md:col-span-1"
-          icon={<Cpu />}
-        >
-          <div className="font-headline font-bold text-xl mb-2 text-primary">
-            {recommendation.recommendation.primary_service}
-          </div>
-          <p className="text-sm leading-relaxed text-muted-foreground mb-4">
-            {recommendation.recommendation.service_reason}
-          </p>
-          <Badge variant="outline" className="border-white/20">
-            {recommendation.recommendation.resource_type}
-          </Badge>
-        </GlassCard>
-
-        <GlassCard 
-          title="Cost Estimate" 
-          subtitle="Monthly Outlook" 
-          className="md:col-span-1"
-          icon={<DollarSign />}
-        >
-          <div className="flex items-center gap-2 mb-2">
-            <span className="text-3xl font-bold text-secondary">{recommendation.cost_estimate.estimated_monthly_cost}</span>
-            <Badge className="bg-secondary/20 text-secondary border-none">{recommendation.cost_estimate.cost_tier} Tier</Badge>
-          </div>
-          <p className="text-xs text-muted-foreground mb-4">{recommendation.cost_estimate.monthly_traffic}</p>
-          <div className="space-y-2">
-            <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground/50">Savings Tips</p>
-            {recommendation.cost_estimate.cost_saving_tips.map((tip, i) => (
-              <div key={i} className="flex items-start gap-2 text-xs">
-                <Zap className="w-3 h-3 text-secondary shrink-0 mt-0.5" />
-                <span>{tip}</span>
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
+        {/* Main Recommendation Card */}
+        <div className="md:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-6">
+          <GlassCard className="p-8 rounded-[2rem] bg-[#0D0D14] border-white/5 shadow-2xl overflow-hidden group">
+            <div className="absolute top-0 right-0 w-32 h-32 bg-primary/10 blur-3xl -z-10 group-hover:bg-primary/20 transition-all" />
+            <div className="flex items-center gap-3 mb-6">
+              <div className="p-3 bg-primary/10 rounded-2xl text-primary">
+                <Cloud className="w-6 h-6" />
               </div>
-            ))}
-          </div>
-        </GlassCard>
+              <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Provider</span>
+            </div>
+            <div className="text-4xl font-bold mb-4 tracking-tighter">{recommendation.recommendation.cloud_provider}</div>
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              {recommendation.recommendation.provider_reason}
+            </p>
+          </GlassCard>
 
-        {/* Technical stack */}
-        <GlassCard 
-          title="Architecture Detail" 
-          subtitle="System Components" 
-          className="md:col-span-2"
-          icon={<Layers />}
-        >
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <StackItem icon={<Layers />} label="Pattern" value={recommendation.recommendation.architecture_pattern} />
-            <StackItem icon={<Database />} label="Database" value={recommendation.recommendation.database} />
-            <StackItem icon={<Server />} label="Storage" value={recommendation.recommendation.storage || "N/A"} />
-            <StackItem icon={<Zap />} label="CDN/Edge" value={recommendation.recommendation.cdn || "N/A"} />
-          </div>
-        </GlassCard>
+          <GlassCard className="p-8 rounded-[2rem] bg-[#0D0D14] border-white/5 shadow-2xl group">
+             <div className="absolute top-0 right-0 w-32 h-32 bg-secondary/10 blur-3xl -z-10 group-hover:bg-secondary/20 transition-all" />
+             <div className="flex items-center gap-3 mb-6">
+              <div className="p-3 bg-secondary/10 rounded-2xl text-secondary">
+                <Cpu className="w-6 h-6" />
+              </div>
+              <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Compute</span>
+            </div>
+            <div className="text-2xl font-bold mb-2 tracking-tighter text-secondary">{recommendation.recommendation.primary_service}</div>
+            <p className="text-xs text-muted-foreground leading-relaxed mb-4">
+              {recommendation.recommendation.service_reason}
+            </p>
+            <Badge className="bg-white/5 text-white border-white/10 rounded-full px-3 py-1">
+              {recommendation.recommendation.resource_type}
+            </Badge>
+          </GlassCard>
 
-        <GlassCard 
-          title="DevOps Tooling" 
-          subtitle="CI/CD Strategy" 
-          className="md:col-span-1"
-          icon={<ShieldCheck />}
-        >
-          <p className="text-sm text-primary font-bold mb-2">
-            {recommendation.recommendation.ci_cd || "Integrated Platform Tools"}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            Streamlined deployment pipeline focused on your project stage.
-          </p>
-        </GlassCard>
-
-        {/* Why this choice? */}
-        <GlassCard 
-          title="Technical Rationale" 
-          subtitle="Why we chose this stack" 
-          className="md:col-span-3"
-          icon={<CheckCircle2 />}
-        >
-          <p className="text-sm leading-relaxed text-muted-foreground whitespace-pre-line">
-            {recommendation.decision_rationale}
-          </p>
-        </GlassCard>
-
-        {/* Alternatives */}
-        <div className="md:col-span-2 space-y-4">
-          <h4 className="font-headline font-bold text-lg flex items-center gap-2">
-            <RotateCcw className="w-5 h-5 text-primary" /> Worth Considering
-          </h4>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {recommendation.alternatives.map((alt, i) => (
-              <GlassCard key={i} className="py-4 px-5">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="font-bold text-primary">{alt.provider}</span>
-                  <Badge variant="outline" className="text-[10px] px-1.5 h-5 uppercase">{alt.service}</Badge>
-                </div>
-                <p className="text-xs text-muted-foreground italic">Trade-off: {alt.trade_off}</p>
-              </GlassCard>
-            ))}
-          </div>
+          <GlassCard className="md:col-span-2 p-8 rounded-[2rem] bg-[#0D0D14] border-white/5">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
+              <ResultItem icon={<Layers />} label="Pattern" value={recommendation.recommendation.architecture_pattern} />
+              <ResultItem icon={<Database />} label="Database" value={recommendation.recommendation.database} />
+              <ResultItem icon={<Server />} label="Storage" value={recommendation.recommendation.storage || "N/A"} />
+              <ResultItem icon={<Globe />} label="CDN" value={recommendation.recommendation.cdn || "Global Edge"} />
+            </div>
+          </GlassCard>
         </div>
 
-        {/* Next Steps */}
-        <GlassCard 
-          title="Action Plan" 
-          subtitle="How to deploy" 
-          className="md:col-span-1"
-          icon={<ArrowRight />}
-        >
-          <div className="space-y-3">
-            {recommendation.next_steps.map((step, i) => (
-              <div key={i} className="flex items-start gap-3">
-                <div className="w-5 h-5 rounded-full bg-primary/20 text-primary flex items-center justify-center text-[10px] font-bold shrink-0 mt-0.5">
-                  {i + 1}
+        {/* Cost Side Card */}
+        <div className="md:col-span-4 space-y-6">
+          <GlassCard className="p-8 rounded-[2rem] gradient-border">
+            <div className="flex items-center justify-between mb-8">
+              <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Estimated Monthly</span>
+              <Badge className="bg-secondary text-secondary-foreground font-bold">{recommendation.cost_estimate.cost_tier}</Badge>
+            </div>
+            <div className="text-5xl font-bold tracking-tighter mb-2 text-glow">
+              {recommendation.cost_estimate.estimated_monthly_cost}
+            </div>
+            <p className="text-xs text-muted-foreground mb-8">Based on {recommendation.cost_estimate.monthly_traffic}</p>
+            
+            <div className="space-y-4">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground block">Optimization Tips</span>
+              {recommendation.cost_estimate.cost_saving_tips.map((tip, i) => (
+                <div key={i} className="flex items-start gap-3 p-3 bg-white/5 rounded-xl text-xs group hover:bg-white/10 transition-all">
+                  <Zap className="w-4 h-4 text-secondary shrink-0" />
+                  <span>{tip}</span>
                 </div>
-                <p className="text-xs leading-tight">{step}</p>
-              </div>
-            ))}
+              ))}
+            </div>
+          </GlassCard>
+
+          <GlassCard className="p-6 rounded-[2rem] bg-white/5 border-white/5">
+            <div className="flex items-center gap-3 mb-4">
+              <ShieldCheck className="w-5 h-5 text-primary" />
+              <span className="text-xs font-bold uppercase tracking-widest">Automation</span>
+            </div>
+            <div className="text-sm font-bold mb-1">{recommendation.recommendation.ci_cd || "Integrated Pipeline"}</div>
+            <p className="text-[10px] text-muted-foreground">Streamlined for your current stage.</p>
+          </GlassCard>
+        </div>
+
+        {/* Technical Rationale */}
+        <div className="md:col-span-8">
+          <GlassCard className="p-8 rounded-[2rem] bg-[#0D0D14] border-white/5">
+            <div className="flex items-center gap-3 mb-6">
+              <CheckCircle2 className="w-6 h-6 text-primary" />
+              <h3 className="text-xl font-bold tracking-tight">Technical Rationale</h3>
+            </div>
+            <p className="text-sm text-muted-foreground leading-loose whitespace-pre-line font-medium italic opacity-80">
+              "{recommendation.decision_rationale}"
+            </p>
+          </GlassCard>
+        </div>
+
+        {/* Alternatives & Next Steps */}
+        <div className="md:col-span-4 flex flex-col gap-6">
+          <div className="p-6 rounded-[2rem] bg-white/5 border border-white/10">
+            <h4 className="text-xs font-bold uppercase tracking-widest mb-4 flex items-center gap-2">
+              <ArrowRight className="w-4 h-4 text-primary" /> Roadmap
+            </h4>
+            <div className="space-y-3">
+              {recommendation.next_steps.map((step, i) => (
+                <div key={i} className="flex items-start gap-3">
+                  <span className="w-5 h-5 rounded-lg bg-primary/20 text-primary flex items-center justify-center text-[10px] font-bold shrink-0 mt-0.5">
+                    {i + 1}
+                  </span>
+                  <p className="text-xs leading-snug">{step}</p>
+                </div>
+              ))}
+            </div>
           </div>
-        </GlassCard>
+        </div>
       </div>
     </div>
   );
 }
 
-function StackItem({ icon, label, value }: { icon: any, label: string, value: string }) {
+function ResultItem({ icon, label, value }: { icon: any, label: string, value: string }) {
   return (
-    <div className="space-y-1">
-      <p className="text-[10px] text-muted-foreground uppercase tracking-wider">{label}</p>
-      <div className="text-xs font-bold line-clamp-1">{value}</div>
+    <div className="space-y-3">
+      <div className="flex items-center gap-2 text-muted-foreground">
+        <div className="p-1.5 bg-white/5 rounded-lg">{icon}</div>
+        <span className="text-[10px] uppercase font-bold tracking-widest">{label}</span>
+      </div>
+      <div className="text-sm font-bold tracking-tight pl-1">{value}</div>
     </div>
   )
 }
