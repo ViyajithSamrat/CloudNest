@@ -21,12 +21,13 @@ export function MultiStepForm() {
 
   const handleSubmit = async () => {
     setLoading(true);
+    setError(null);
     try {
       const result = await generateCloudRecommendation(formData as any);
       setRecommendation(result);
       setView('dashboard');
-    } catch (err) {
-      setError("Failed to generate recommendation. Please try again.");
+    } catch (err: any) {
+      setError(err.message || "Failed to generate recommendation. Please try again.");
       console.error(err);
     } finally {
       setLoading(false);
@@ -155,7 +156,7 @@ export function MultiStepForm() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="free_tier">Free Tier Only</SelectItem>
-                    <SelectItem value="<$20">Low (&lt;$20)</SelectItem>
+                    <SelectItem value="&lt;$20">Low (&lt;$20)</SelectItem>
                     <SelectItem value="$20-$100">Mid ($20-$100)</SelectItem>
                     <SelectItem value="$100+">High ($100+)</SelectItem>
                   </SelectContent>

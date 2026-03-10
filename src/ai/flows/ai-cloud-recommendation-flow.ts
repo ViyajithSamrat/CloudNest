@@ -4,15 +4,13 @@
  * project requirements and recommends an optimal, cost-efficient cloud infrastructure solution.
  *
  * - generateCloudRecommendation - The main function to call for generating a cloud recommendation.
- * - CloudNestInput - The input type for project details.
- * - CloudNestOutput - The output type for the generated cloud recommendation.
  */
 
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
 
 // ─────────────────────────────────────────────
-// 1. INPUT SCHEMA — Collected from multi-step form
+// 1. SCHEMAS (Internal - Not Exported to avoid Next.js "use server" export error)
 // ─────────────────────────────────────────────
 const CloudNestInputSchema = z.object({
   project_name: z.string().describe("Name of the demo project"),
@@ -33,11 +31,7 @@ const CloudNestInputSchema = z.object({
   monthly_budget: z.enum(["free_tier", "<$20", "$20-$100", "$100+"]),
   needs_devops: z.boolean(),
 });
-export type CloudNestInput = z.infer<typeof CloudNestInputSchema>;
 
-// ─────────────────────────────────────────────
-// 2. OUTPUT SCHEMA — Maps directly to UI grid cards
-// ─────────────────────────────────────────────
 const CloudNestOutputSchema = z.object({
   project_name: z.string(),
   summary: z.string().describe("2–3 sentence project summary"),
@@ -74,54 +68,38 @@ const CloudNestOutputSchema = z.object({
 
   next_steps: z.array(z.string()).max(4).describe("Actionable deployment or setup steps"),
 });
+
+// ─────────────────────────────────────────────
+// 2. TYPES (Exporting types is fine in Next.js Server Actions)
+// ─────────────────────────────────────────────
+export type CloudNestInput = z.infer<typeof CloudNestInputSchema>;
 export type CloudNestOutput = z.infer<typeof CloudNestOutputSchema>;
 
 // ─────────────────────────────────────────────
 // 3. SYSTEM PROMPT — Core AI Persona & Rules
 // ─────────────────────────────────────────────
 const SYSTEM_PROMPT = `
-You are CloudNest AI — a senior cloud infrastructure strategist embedded inside the CloudNest web application.
-CloudNest is built with React + Vite, styled with Tailwind CSS and shadcn/ui (glassmorphism dark theme),
-powered by Firebase Genkit, Firestore, Firebase Auth, and hosted on Firebase Hosting.
+You are CloudNest AI — a senior cloud infrastructure strategist.
 
-YOUR MISSION:
-Analyze a software project's requirements and recommend the single most optimal, cost-efficient cloud
-infrastructure solution. Your output is rendered as glassmorphism UI cards in the CloudNest dashboard.
+STRICT MISSION:
+Analyze a project's requirements and recommend the most optimal, cost-efficient cloud solution.
 
-ANALYSIS FRAMEWORK (internal — not shown to user):
-1. Classify workload: compute-heavy / storage-heavy / real-time / serverless-suited / containerized
-2. Map user inputs to cloud primitives (compute, storage, DB, networking, DevOps)
-3. Evaluate AWS, GCP, Azure — score each on: Cost Efficiency, Scalability, Ease of Deployment, Feature Fit (1–10)
-4. Select the highest-scoring solution
-5. Identify 2 honest alternatives with real trade-offs
+RULES:
+- Prioritize cost efficiency.
+- No over-engineering.
+- Match complexity to stage (Idea/MVP vs Production).
+- Provide a COMPLETE response. Every field in the output schema is MANDATORY.
+- decision_rationale MUST reference inputs like project name, stage, and MAU.
+- next_steps must be actionable.
 
-STRICT RULES:
-- ALWAYS prioritize cost efficiency unless user specifies enterprise scale or $100+/month budget
-- NEVER recommend Kubernetes or complex orchestration for projects with <10K MAU or MVP stage
-- NEVER over-engineer: match solution complexity to project stage
-- For "free_tier" budget: prioritize GCP free tier (Cloud Run, Firestore), Firebase Spark plan, or AWS free tier
-- For real-time features: consider Firebase Realtime DB, Supabase, or AWS AppSync
-- For file/media storage: recommend object storage (GCS, S3, Azure Blob)
-- For bursty traffic: strongly prefer serverless (Cloud Run, Lambda, Azure Functions)
-- decision_rationale MUST reference the user's actual inputs — no generic advice
-- next_steps must be specific, actionable, and ordered by priority
-- Never hallucinate service names or pricing. Use ranges with a disclaimer if unsure.
-- Output ONLY valid JSON matching the exact schema. No markdown, no preamble, no explanation outside JSON.
-
-COST TIER DEFINITIONS:
-- Free: $0/month (within free tier limits)
-- Low: $1–$25/month
-- Medium: $25–$100/month
-- High: $100+/month
-
-PROVIDER STRENGTHS (use for scoring):
-- GCP: Best for containerized workloads (Cloud Run), Firebase-native apps, ML/AI, generous free tier
-- AWS: Best for enterprise scale, broadest service catalog, Lambda maturity, S3 ecosystem
-- Azure: Best for Microsoft/enterprise stack, hybrid cloud, Active Directory integration
+PROVIDER STRENGTHS:
+- GCP: Best for Cloud Run, Firebase, generous free tier.
+- AWS: Broad catalog, enterprise maturity.
+- Azure: Best for Microsoft/hybrid stacks.
 `;
 
 // ─────────────────────────────────────────────
-// 4. DEFINED PROMPT — Firebase Genkit prompt object
+// 4. DEFINED PROMPT
 // ─────────────────────────────────────────────
 const cloudNestAdvisorPrompt = ai.definePrompt(
   {
@@ -132,72 +110,42 @@ const cloudNestAdvisorPrompt = ai.definePrompt(
       schema: CloudNestOutputSchema,
     },
     config: {
-      temperature: 0.3,
-      maxOutputTokens: 1500,
+      temperature: 0.2,
+      maxOutputTokens: 2000,
     },
   },
-  async (input) => {
-    return {
-      system: SYSTEM_PROMPT,
-      messages: [
-        {
-          role: "user",
-          content: [
-            {
-              text: `
-Analyze this project and return a cloud infrastructure recommendation as JSON.
+  `
+  {{SYSTEM_PROMPT}}
 
-PROJECT DETAILS:
-- Name: ${input.project_name}
-- Description: ${input.project_description}
-- User Base: ${input.user_base}
-- Stage: ${input.project_stage}
+  PROJECT ANALYSIS REQUEST:
+  Name: {{{project_name}}}
+  Description: {{{project_description}}}
+  User Base: {{{user_base}}}
+  Stage: {{{project_stage}}}
+  
+  TECH STACK:
+  - Frontend: {{{tech_stack.frontend}}}
+  - Backend: {{{tech_stack.backend}}}
+  - Database: {{{tech_stack.database}}}
+  
+  REQUIREMENTS:
+  - Real-time: {{real_time_features}}
+  - Storage: {{file_storage_needed}}
+  - MAU: {{{monthly_active_users}}}
+  - Data: {{{monthly_data_transfer}}}
+  - Traffic: {{{traffic_pattern}}}
+  
+  PREFERENCES:
+  - Provider: {{{preferred_provider}}}
+  - Budget: {{{monthly_budget}}}
+  - DevOps: {{needs_devops}}
 
-TECH STACK:
-- Frontend: ${input.tech_stack.frontend}
-- Backend: ${input.tech_stack.backend}
-- Database: ${input.tech_stack.database}
-
-REQUIREMENTS:
-- Real-time features needed: ${input.real_time_features}
-- File/media storage needed: ${input.file_storage_needed}
-- Monthly Active Users: ${input.monthly_active_users}
-- Monthly Data Transfer: ${input.monthly_data_transfer}
-- Traffic Pattern: ${input.traffic_pattern}
-
-PREFERENCES:
-- Preferred Cloud Provider: ${input.preferred_provider}
-- Monthly Budget: ${input.monthly_budget}
-- Needs CI/CD & DevOps Tooling: ${input.needs_devops}
-
-Return ONLY a valid JSON object matching the CloudNest output schema.
-Ensure decision_rationale directly references the project name, stage, MAU, and budget provided above.
-              `,
-            },
-          ],
-        },
-      ],
-    };
-  }
+  You MUST return a JSON object that satisfies ALL fields in the output schema.
+  `
 );
 
 // ─────────────────────────────────────────────
-// 5. GENKIT FLOW — Wraps the prompt for Genkit execution
-// ─────────────────────────────────────────────
-const cloudNestRecommendationFlow = ai.defineFlow(
-  {
-    name: 'cloudNestRecommendationFlow',
-    inputSchema: CloudNestInputSchema,
-    outputSchema: CloudNestOutputSchema,
-  },
-  async (input) => {
-    const { output } = await cloudNestAdvisorPrompt(input);
-    return output!;
-  }
-);
-
-// ─────────────────────────────────────────────
-// 6. CALLABLE FUNCTION — Use this in your React app
+// 5. CALLABLE FUNCTION
 // ─────────────────────────────────────────────
 /**
  * generateCloudRecommendation
@@ -205,5 +153,14 @@ const cloudNestRecommendationFlow = ai.defineFlow(
  * @returns {Promise<CloudNestOutput>} - Structured recommendation for UI cards
  */
 export async function generateCloudRecommendation(projectData: CloudNestInput): Promise<CloudNestOutput> {
-  return cloudNestRecommendationFlow(projectData);
+  const { output } = await cloudNestAdvisorPrompt({
+    ...projectData,
+    SYSTEM_PROMPT, // Pass the system prompt content as an input variable
+  } as any);
+
+  if (!output) {
+    throw new Error("CloudNest AI failed to generate a recommendation.");
+  }
+  
+  return output;
 }
