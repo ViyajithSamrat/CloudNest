@@ -11,18 +11,76 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { generateCloudRecommendation } from "@/ai/flows/ai-cloud-recommendation-flow";
 import { ArrowRight, ArrowLeft, Loader2, Rocket, Code, Database, Users, ShieldCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useFirestore, useUser, setDocumentNonBlocking } from "@/firebase";
+import { doc, serverTimestamp } from "firebase/firestore";
 
 export function MultiStepForm() {
   const { currentStep, setStep, formData, setFormData, setLoading, isLoading, setRecommendation, setView, setError } = useCloudNestStore();
+  const db = useFirestore();
+  const { user } = useUser();
 
   const handleNext = () => setStep(currentStep + 1);
   const handlePrev = () => setStep(currentStep - 1);
 
   const handleSubmit = async () => {
+    if (!user) {
+      setError("Please wait until initialization is complete.");
+      return;
+    }
+
     setLoading(true);
     setError(null);
     try {
       const result = await generateCloudRecommendation(formData as any);
+      
+      // Save to Firestore
+      if (db) {
+        const docRef = doc(db, "users", user.uid, "recommendations", formData.project_name!);
+        const cloudRec = {
+          id: formData.project_name!,
+          userId: user.uid,
+          createdAt: new Date().toISOString(),
+          timestamp: serverTimestamp(),
+          // Flattened Input
+          inputProjectName: formData.project_name,
+          inputProjectDescription: formData.project_description,
+          inputUserBase: formData.user_base,
+          inputProjectStage: formData.project_stage,
+          inputTechStackFrontend: formData.tech_stack?.frontend,
+          inputTechStackBackend: formData.tech_stack?.backend,
+          inputTechStackDatabase: formData.tech_stack?.database,
+          inputRealTimeFeatures: !!formData.real_time_features,
+          inputFileStorageNeeded: !!formData.file_storage_needed,
+          inputMonthlyActiveUsers: formData.monthly_active_users,
+          inputMonthlyDataTransfer: formData.monthly_data_transfer,
+          inputTrafficPattern: formData.traffic_pattern,
+          inputPreferredProvider: formData.preferred_provider,
+          inputMonthlyBudget: formData.monthly_budget,
+          inputNeedsDevops: !!formData.needs_devops,
+          // Flattened Output
+          outputProjectName: result.project_name,
+          outputSummary: result.summary,
+          outputRecommendationCloudProvider: result.recommendation.cloud_provider,
+          outputRecommendationProviderReason: result.recommendation.provider_reason,
+          outputRecommendationPrimaryService: result.recommendation.primary_service,
+          outputRecommendationServiceReason: result.recommendation.service_reason,
+          outputRecommendationArchitecturePattern: result.recommendation.architecture_pattern,
+          outputRecommendationResourceType: result.recommendation.resource_type,
+          outputRecommendationDatabase: result.recommendation.database,
+          outputRecommendationStorage: result.recommendation.storage,
+          outputRecommendationCdn: result.recommendation.cdn,
+          outputRecommendationCiCd: result.recommendation.ci_cd,
+          outputCostEstimateMonthlyTraffic: result.cost_estimate.monthly_traffic,
+          outputCostEstimateEstimatedMonthlyCost: result.cost_estimate.estimated_monthly_cost,
+          outputCostEstimateCostTier: result.cost_estimate.cost_tier,
+          outputCostEstimateCostSavingTips: result.cost_estimate.cost_saving_tips,
+          outputDecisionRationale: result.decision_rationale,
+          outputNextSteps: result.next_steps,
+        };
+        
+        setDocumentNonBlocking(docRef, cloudRec, { merge: true });
+      }
+
       setRecommendation(result);
       setView('dashboard');
     } catch (err: any) {
@@ -187,6 +245,7 @@ export function MultiStepForm() {
                       <SelectItem value="<1K">&lt;1K</SelectItem>
                       <SelectItem value="1K-10K">1K-10K</SelectItem>
                       <SelectItem value="10K-100K">10K-100K</SelectItem>
+                      <SelectItem value="100K+">100K+</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -197,6 +256,7 @@ export function MultiStepForm() {
                     <SelectContent>
                       <SelectItem value="unknown">Predictable</SelectItem>
                       <SelectItem value="bursty">Spiky / Viral</SelectItem>
+                      <SelectItem value="consistent">Consistent</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
