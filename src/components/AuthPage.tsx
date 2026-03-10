@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from "react";
@@ -8,38 +7,78 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth, initiateEmailSignIn, initiateEmailSignUp, initiateAnonymousSignIn, initiateGoogleSignIn } from "@/firebase";
-import { Zap, Mail, Lock, ArrowRight, UserCircle } from "lucide-react";
+import { Zap, Mail, Lock, ArrowRight, UserCircle, Loader2 } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 
 export function AuthPage() {
   const auth = useAuth();
+  const { toast } = useToast();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleSignIn = (e: React.FormEvent) => {
+  const handleError = (error: any) => {
+    console.error("Auth error:", error);
+    let message = "An unexpected error occurred. Please try again.";
+    
+    if (error.code === 'auth/operation-not-allowed') {
+      message = "This sign-in method is not enabled in the Firebase Console. Please enable it in Authentication > Sign-in method.";
+    } else if (error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password') {
+      message = "Invalid email or password.";
+    } else if (error.code === 'auth/email-already-in-use') {
+      message = "This email is already registered.";
+    } else if (error.message) {
+      message = error.message;
+    }
+
+    toast({
+      variant: "destructive",
+      title: "Authentication Failed",
+      description: message,
+    });
+    setIsLoading(false);
+  };
+
+  const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!auth) return;
     setIsLoading(true);
-    initiateEmailSignIn(auth, email, password);
+    try {
+      await initiateEmailSignIn(auth, email, password);
+    } catch (error) {
+      handleError(error);
+    }
   };
 
-  const handleSignUp = (e: React.FormEvent) => {
+  const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!auth) return;
     setIsLoading(true);
-    initiateEmailSignUp(auth, email, password);
+    try {
+      await initiateEmailSignUp(auth, email, password);
+    } catch (error) {
+      handleError(error);
+    }
   };
 
-  const handleGuestSignIn = () => {
+  const handleGuestSignIn = async () => {
     if (!auth) return;
     setIsLoading(true);
-    initiateAnonymousSignIn(auth);
+    try {
+      await initiateAnonymousSignIn(auth);
+    } catch (error) {
+      handleError(error);
+    }
   };
 
-  const handleGoogleSignIn = () => {
+  const handleGoogleSignIn = async () => {
     if (!auth) return;
     setIsLoading(true);
-    initiateGoogleSignIn(auth);
+    try {
+      await initiateGoogleSignIn(auth);
+    } catch (error) {
+      handleError(error);
+    }
   };
 
   return (
@@ -79,6 +118,7 @@ export function AuthPage() {
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       required
+                      disabled={isLoading}
                     />
                   </div>
                 </div>
@@ -93,6 +133,7 @@ export function AuthPage() {
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       required
+                      disabled={isLoading}
                     />
                   </div>
                 </div>
@@ -102,7 +143,7 @@ export function AuthPage() {
                 disabled={isLoading}
                 className="w-full h-14 rounded-2xl bg-primary text-white glow-primary hover:bg-primary/90 text-lg font-bold"
               >
-                Sign In <ArrowRight className="w-5 h-5 ml-2" />
+                {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : "Sign In"} <ArrowRight className="w-5 h-5 ml-2" />
               </Button>
             </form>
           </TabsContent>
@@ -121,6 +162,7 @@ export function AuthPage() {
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       required
+                      disabled={isLoading}
                     />
                   </div>
                 </div>
@@ -135,6 +177,7 @@ export function AuthPage() {
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       required
+                      disabled={isLoading}
                     />
                   </div>
                 </div>
@@ -144,7 +187,7 @@ export function AuthPage() {
                 disabled={isLoading}
                 className="w-full h-14 rounded-2xl bg-secondary text-secondary-foreground glow-secondary hover:opacity-90 text-lg font-bold"
               >
-                Create Account <ArrowRight className="w-5 h-5 ml-2" />
+                {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : "Create Account"} <ArrowRight className="w-5 h-5 ml-2" />
               </Button>
             </form>
           </TabsContent>
