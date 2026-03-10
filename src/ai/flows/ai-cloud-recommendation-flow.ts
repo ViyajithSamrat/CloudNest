@@ -70,36 +70,13 @@ const CloudNestOutputSchema = z.object({
 });
 
 // ─────────────────────────────────────────────
-// 2. TYPES (Exporting types is fine in Next.js Server Actions)
+// 2. TYPES
 // ─────────────────────────────────────────────
 export type CloudNestInput = z.infer<typeof CloudNestInputSchema>;
 export type CloudNestOutput = z.infer<typeof CloudNestOutputSchema>;
 
 // ─────────────────────────────────────────────
-// 3. SYSTEM PROMPT — Core AI Persona & Rules
-// ─────────────────────────────────────────────
-const SYSTEM_PROMPT = `
-You are CloudNest AI — a senior cloud infrastructure strategist.
-
-STRICT MISSION:
-Analyze a project's requirements and recommend the most optimal, cost-efficient cloud solution.
-
-RULES:
-- Prioritize cost efficiency.
-- No over-engineering.
-- Match complexity to stage (Idea/MVP vs Production).
-- Provide a COMPLETE response. Every field in the output schema is MANDATORY.
-- decision_rationale MUST reference inputs like project name, stage, and MAU.
-- next_steps must be actionable.
-
-PROVIDER STRENGTHS:
-- GCP: Best for Cloud Run, Firebase, generous free tier.
-- AWS: Broad catalog, enterprise maturity.
-- Azure: Best for Microsoft/hybrid stacks.
-`;
-
-// ─────────────────────────────────────────────
-// 4. DEFINED PROMPT
+// 3. PROMPT DEFINITION
 // ─────────────────────────────────────────────
 const cloudNestAdvisorPrompt = ai.definePrompt(
   {
@@ -110,12 +87,20 @@ const cloudNestAdvisorPrompt = ai.definePrompt(
       schema: CloudNestOutputSchema,
     },
     config: {
-      temperature: 0.2,
-      maxOutputTokens: 2000,
+      temperature: 0.1,
+      maxOutputTokens: 2500,
     },
   },
   `
-  {{SYSTEM_PROMPT}}
+  System Instruction:
+  You are CloudNest AI — a senior cloud infrastructure strategist.
+  Your mission is to analyze a project's requirements and recommend the most optimal, cost-efficient cloud solution.
+  
+  CRITICAL RULES:
+  - You MUST return a COMPLETE JSON object that satisfies ALL fields in the output schema.
+  - Do NOT truncate the JSON.
+  - Prioritize cost efficiency and match complexity to project stage.
+  - decision_rationale MUST reference inputs like project name, stage, and MAU.
 
   PROJECT ANALYSIS REQUEST:
   Name: {{{project_name}}}
@@ -140,12 +125,12 @@ const cloudNestAdvisorPrompt = ai.definePrompt(
   - Budget: {{{monthly_budget}}}
   - DevOps: {{needs_devops}}
 
-  You MUST return a JSON object that satisfies ALL fields in the output schema.
+  Output the recommendation strictly as valid JSON.
   `
 );
 
 // ─────────────────────────────────────────────
-// 5. CALLABLE FUNCTION
+// 4. CALLABLE FUNCTION (Only export async functions in "use server" files)
 // ─────────────────────────────────────────────
 /**
  * generateCloudRecommendation
@@ -153,13 +138,10 @@ const cloudNestAdvisorPrompt = ai.definePrompt(
  * @returns {Promise<CloudNestOutput>} - Structured recommendation for UI cards
  */
 export async function generateCloudRecommendation(projectData: CloudNestInput): Promise<CloudNestOutput> {
-  const { output } = await cloudNestAdvisorPrompt({
-    ...projectData,
-    SYSTEM_PROMPT, // Pass the system prompt content as an input variable
-  } as any);
+  const { output } = await cloudNestAdvisorPrompt(projectData);
 
   if (!output) {
-    throw new Error("CloudNest AI failed to generate a recommendation.");
+    throw new Error("CloudNest AI failed to generate a complete recommendation. Please try again.");
   }
   
   return output;
