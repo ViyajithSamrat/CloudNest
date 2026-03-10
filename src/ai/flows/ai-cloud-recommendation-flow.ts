@@ -2,6 +2,7 @@
 /**
  * @fileOverview This file defines a Genkit flow for the CloudNest AI, which analyzes
  * project requirements and recommends an optimal, cost-efficient cloud infrastructure solution.
+ * It includes a technical sanity check to ensure user inputs are relevant.
  *
  * - generateCloudRecommendation - The main function to call for generating a cloud recommendation.
  */
@@ -10,7 +11,7 @@ import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
 
 // ─────────────────────────────────────────────
-// 1. SCHEMAS (Internal - NOT exported to satisfy 'use server' constraints)
+// 1. SCHEMAS
 // ─────────────────────────────────────────────
 const CloudNestInputSchema = z.object({
   project_name: z.string(),
@@ -33,6 +34,8 @@ const CloudNestInputSchema = z.object({
 });
 
 const CloudNestOutputSchema = z.object({
+  is_valid_input: z.boolean().describe("True if the input project details and tech stack are technically coherent and relevant to software engineering."),
+  rejection_reason: z.string().nullable().describe("If is_valid_input is false, provide a professional explanation of why the input (e.g., tech stack) is irrelevant."),
   project_name: z.string(),
   summary: z.string().describe("2–3 sentence project summary"),
   recommendation: z.object({
@@ -82,15 +85,19 @@ const cloudNestAdvisorPrompt = ai.definePrompt(
       schema: CloudNestOutputSchema,
     },
     config: {
-      temperature: 0.1, // Low temperature for consistent JSON structure
+      temperature: 0.1,
     },
   },
   `You are CloudNest AI, a senior cloud infrastructure strategist. 
-  Analyze the following project requirements and provide a highly technical, cost-efficient infrastructure strategy.
-
+  
+  PHASE 1: TECHNICAL SANITY CHECK
+  First, analyze the input for coherence. If the project description is nonsensical or the tech stack contains clearly irrelevant terms (e.g., "cat" as a database, "pizza" as a backend), you MUST set is_valid_input to false and provide a rejection_reason.
+  
+  PHASE 2: RECOMMENDATION (Only if Phase 1 passes)
+  Analyze the requirements and provide a highly technical, cost-efficient infrastructure strategy.
+  
   CRITICAL INSTRUCTION: You MUST fill out every single property in the JSON schema. 
-  Do not leave any required fields empty or null unless explicitly allowed (like cdn or storage).
-  Ensure "recommendation" and "cost_estimate" blocks are detailed and complete.
+  If is_valid_input is false, you can provide placeholder data for the rest of the fields, but the rejection_reason must be populated.
 
   Project Details:
   - Name: {{{project_name}}}
@@ -105,7 +112,7 @@ const cloudNestAdvisorPrompt = ai.definePrompt(
 );
 
 // ─────────────────────────────────────────────
-// 4. CALLABLE FUNCTION (Only async functions can be exported here)
+// 4. CALLABLE FUNCTION
 // ─────────────────────────────────────────────
 /**
  * generateCloudRecommendation
@@ -116,7 +123,7 @@ export async function generateCloudRecommendation(projectData: CloudNestInput): 
   const { output } = await cloudNestAdvisorPrompt(projectData);
 
   if (!output) {
-    throw new Error("CloudNest AI failed to generate a recommendation. Please ensure project details are filled and try again.");
+    throw new Error("CloudNest AI failed to generate a response. Please check your project details and try again.");
   }
   
   return output;

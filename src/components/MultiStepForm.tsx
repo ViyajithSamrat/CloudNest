@@ -9,22 +9,53 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { generateCloudRecommendation } from "@/ai/flows/ai-cloud-recommendation-flow";
-import { ArrowRight, ArrowLeft, Loader2, Rocket, Code, Database, Users, ShieldCheck } from "lucide-react";
+import { ArrowRight, ArrowLeft, Loader2, Rocket, Code, Database, Users, ShieldCheck, AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useFirestore, useUser, setDocumentNonBlocking } from "@/firebase";
 import { doc, serverTimestamp } from "firebase/firestore";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 export function MultiStepForm() {
-  const { currentStep, setStep, formData, setFormData, setLoading, isLoading, setRecommendation, setView, setError } = useCloudNestStore();
+  const { currentStep, setStep, formData, setFormData, setLoading, isLoading, setRecommendation, setView, setError, error } = useCloudNestStore();
   const db = useFirestore();
   const { user } = useUser();
 
-  const handleNext = () => setStep(currentStep + 1);
+  const isStepValid = () => {
+    switch (currentStep) {
+      case 1:
+        return !!(formData.project_name?.trim() && formData.project_description?.trim());
+      case 2:
+        return !!(formData.user_base && formData.monthly_budget);
+      case 3:
+        return !!(formData.tech_stack?.frontend?.trim() && 
+                  formData.tech_stack?.backend?.trim() && 
+                  formData.tech_stack?.database?.trim());
+      case 4:
+        return !!(formData.monthly_active_users && formData.traffic_pattern);
+      default:
+        return true;
+    }
+  };
+
+  const handleNext = () => {
+    if (isStepValid()) {
+      setStep(currentStep + 1);
+      setError(null);
+    } else {
+      setError("All fields in this step are mandatory.");
+    }
+  };
+
   const handlePrev = () => setStep(currentStep - 1);
 
   const handleSubmit = async () => {
     if (!user) {
-      setError("Please wait until initialization is complete.");
+      setError("Please wait until authentication is complete.");
+      return;
+    }
+
+    if (!isStepValid()) {
+      setError("Please complete all fields before building your nest.");
       return;
     }
 
@@ -33,6 +64,12 @@ export function MultiStepForm() {
     try {
       const result = await generateCloudRecommendation(formData as any);
       
+      if (!result.is_valid_input) {
+        setError(result.rejection_reason || "The AI detected irrelevant technical data. Please check your tech stack and description.");
+        setLoading(false);
+        return;
+      }
+
       // Save to Firestore
       if (db) {
         const docRef = doc(db, "users", user.uid, "recommendations", formData.project_name!);
@@ -113,6 +150,14 @@ export function MultiStepForm() {
         ))}
       </div>
 
+      {error && (
+        <Alert variant="destructive" className="mb-6 bg-destructive/10 border-destructive/20 text-destructive rounded-2xl animate-in fade-in slide-in-from-top-2">
+          <AlertCircle className="h-4 w-4" />
+          <AlertTitle>Validation Error</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+
       <GlassCard 
         className="border-white/5 bg-[#0D0D14]/80 backdrop-blur-xl p-10 rounded-[2.5rem] shadow-2xl overflow-hidden relative"
       >
@@ -133,7 +178,7 @@ export function MultiStepForm() {
                "Infrastructure Detail"}
             </h2>
             <p className="text-xs text-muted-foreground uppercase tracking-widest font-bold mt-1">
-              Step {currentStep} of 4
+              Step {currentStep} of 4 (Required)
             </p>
           </div>
         </div>
@@ -142,7 +187,7 @@ export function MultiStepForm() {
           {currentStep === 1 && (
             <div className="space-y-6 animate-in fade-in slide-in-from-right-4 duration-500">
               <div className="space-y-2">
-                <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Name</Label>
+                <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Project Name *</Label>
                 <Input 
                   placeholder="Enter project name..." 
                   value={formData.project_name}
@@ -151,9 +196,9 @@ export function MultiStepForm() {
                 />
               </div>
               <div className="space-y-2">
-                <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Brief Description</Label>
+                <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Brief Description *</Label>
                 <Textarea 
-                  placeholder="Describe your vision..." 
+                  placeholder="Describe your vision clearly so AI can analyze it..." 
                   className="min-h-[140px] bg-white/[0.03] border-white/5 rounded-xl focus:ring-primary focus:border-primary p-5 resize-none"
                   value={formData.project_description}
                   onChange={(e) => setFormData({ project_description: e.target.value })}
@@ -166,7 +211,7 @@ export function MultiStepForm() {
             <div className="space-y-6 animate-in fade-in slide-in-from-right-4 duration-500">
               <div className="grid grid-cols-1 gap-6">
                 <div className="space-y-2">
-                  <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">User Base</Label>
+                  <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">User Base *</Label>
                   <Select 
                     value={formData.user_base} 
                     onValueChange={(v) => setFormData({ user_base: v as any })}
@@ -182,7 +227,7 @@ export function MultiStepForm() {
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Budget Target</Label>
+                  <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Budget Target *</Label>
                   <Select 
                     value={formData.monthly_budget} 
                     onValueChange={(v) => setFormData({ monthly_budget: v as any })}
@@ -205,27 +250,27 @@ export function MultiStepForm() {
           {currentStep === 3 && (
             <div className="space-y-6 animate-in fade-in slide-in-from-right-4 duration-500">
               <div className="space-y-2">
-                <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Frontend</Label>
+                <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Frontend Framework *</Label>
                 <Input 
-                  placeholder="e.g. Next.js, React" 
+                  placeholder="e.g. Next.js, React, Vue" 
                   value={formData.tech_stack?.frontend}
                   onChange={(e) => updateNestedTech('frontend', e.target.value)}
                   className="h-14 bg-white/[0.03] border-white/5 rounded-xl px-5"
                 />
               </div>
               <div className="space-y-2">
-                <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Backend</Label>
+                <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Backend Runtime *</Label>
                 <Input 
-                  placeholder="e.g. Node.js, Python" 
+                  placeholder="e.g. Node.js, Go, Python" 
                   value={formData.tech_stack?.backend}
                   onChange={(e) => updateNestedTech('backend', e.target.value)}
                   className="h-14 bg-white/[0.03] border-white/5 rounded-xl px-5"
                 />
               </div>
               <div className="space-y-2">
-                <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Database</Label>
+                <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Database Solution *</Label>
                 <Input 
-                  placeholder="e.g. Postgres, MongoDB" 
+                  placeholder="e.g. PostgreSQL, MongoDB, Firestore" 
                   value={formData.tech_stack?.database}
                   onChange={(e) => updateNestedTech('database', e.target.value)}
                   className="h-14 bg-white/[0.03] border-white/5 rounded-xl px-5"
@@ -238,7 +283,7 @@ export function MultiStepForm() {
             <div className="space-y-4 animate-in fade-in slide-in-from-right-4 duration-500">
               <div className="grid grid-cols-2 gap-4 mb-4">
                 <div className="space-y-2">
-                  <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Scale (MAU)</Label>
+                  <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Scale (MAU) *</Label>
                   <Select value={formData.monthly_active_users} onValueChange={(v) => setFormData({ monthly_active_users: v as any })}>
                     <SelectTrigger className="bg-white/[0.03] border-white/5 rounded-xl"><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -250,7 +295,7 @@ export function MultiStepForm() {
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Traffic</Label>
+                  <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Traffic Pattern *</Label>
                   <Select value={formData.traffic_pattern} onValueChange={(v) => setFormData({ traffic_pattern: v as any })}>
                     <SelectTrigger className="bg-white/[0.03] border-white/5 rounded-xl"><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -297,15 +342,22 @@ export function MultiStepForm() {
           {currentStep < 4 ? (
             <Button 
               onClick={handleNext} 
-              className="flex-[2] h-14 rounded-2xl bg-primary text-white glow-primary hover:bg-primary/90 text-lg font-bold"
+              disabled={!isStepValid()}
+              className={cn(
+                "flex-[2] h-14 rounded-2xl text-white text-lg font-bold transition-all",
+                isStepValid() ? "bg-primary glow-primary hover:bg-primary/90" : "bg-white/5 text-muted-foreground cursor-not-allowed opacity-50"
+              )}
             >
               Next Step <ArrowRight className="w-5 h-5 ml-2" />
             </Button>
           ) : (
             <Button 
               onClick={handleSubmit} 
-              disabled={isLoading || !formData.project_name} 
-              className="flex-[2] h-14 rounded-2xl bg-gradient-to-r from-primary to-secondary text-white glow-primary hover:opacity-90 text-lg font-bold"
+              disabled={isLoading || !isStepValid()} 
+              className={cn(
+                "flex-[2] h-14 rounded-2xl text-white text-lg font-bold transition-all",
+                isStepValid() ? "bg-gradient-to-r from-primary to-secondary glow-primary hover:opacity-90" : "bg-white/5 text-muted-foreground cursor-not-allowed opacity-50"
+              )}
             >
               {isLoading ? (
                 <><Loader2 className="w-5 h-5 animate-spin mr-2" /> Auditing...</>
