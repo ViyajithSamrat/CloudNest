@@ -155,7 +155,7 @@ export function MultiStepForm() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="free_tier">Free Tier Only</SelectItem>
-                    <SelectItem value="<$20">{"Low (<$20)"}</SelectItem>
+                    <SelectItem value="<$20">Low (&lt;$20)</SelectItem>
                     <SelectItem value="$20-$100">Mid ($20-$100)</SelectItem>
                     <SelectItem value="$100+">High ($100+)</SelectItem>
                   </SelectContent>
@@ -209,7 +209,7 @@ export function MultiStepForm() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="<1K">{"<1K"}</SelectItem>
+                      <SelectItem value="<1K">&lt;1K</SelectItem>
                       <SelectItem value="1K-10K">1K-10K</SelectItem>
                       <SelectItem value="10K-100K">10K-100K</SelectItem>
                       <SelectItem value="100K+">100K+</SelectItem>

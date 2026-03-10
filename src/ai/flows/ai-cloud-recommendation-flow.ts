@@ -14,7 +14,7 @@ import { z } from 'genkit';
 // ─────────────────────────────────────────────
 // 1. INPUT SCHEMA — Collected from multi-step form
 // ─────────────────────────────────────────────
-export const CloudNestInputSchema = z.object({
+const CloudNestInputSchema = z.object({
   project_name: z.string().describe("Name of the demo project"),
   project_description: z.string().describe("Brief description of what the project does"),
   user_base: z.enum(["personal", "startup", "enterprise"]),
@@ -38,7 +38,7 @@ export type CloudNestInput = z.infer<typeof CloudNestInputSchema>;
 // ─────────────────────────────────────────────
 // 2. OUTPUT SCHEMA — Maps directly to UI grid cards
 // ─────────────────────────────────────────────
-export const CloudNestOutputSchema = z.object({
+const CloudNestOutputSchema = z.object({
   project_name: z.string(),
   summary: z.string().describe("2–3 sentence project summary"),
 
@@ -80,7 +80,7 @@ export type CloudNestOutput = z.infer<typeof CloudNestOutputSchema>;
 // 3. SYSTEM PROMPT — Core AI Persona & Rules
 // ─────────────────────────────────────────────
 const SYSTEM_PROMPT = `
-YouYou are CloudNest AI — a senior cloud infrastructure strategist embedded inside the CloudNest web application.
+You are CloudNest AI — a senior cloud infrastructure strategist embedded inside the CloudNest web application.
 CloudNest is built with React + Vite, styled with Tailwind CSS and shadcn/ui (glassmorphism dark theme),
 powered by Firebase Genkit, Firestore, Firebase Auth, and hosted on Firebase Hosting.
 
@@ -126,7 +126,6 @@ PROVIDER STRENGTHS (use for scoring):
 const cloudNestAdvisorPrompt = ai.definePrompt(
   {
     name: "cloudNestAdvisorPrompt",
-    model: 'googleai/gemini-1.5-pro',
     input: { schema: CloudNestInputSchema },
     output: {
       format: "json",
@@ -204,10 +203,6 @@ const cloudNestRecommendationFlow = ai.defineFlow(
  * generateCloudRecommendation
  * @param {CloudNestInput} projectData - Collected from multi-step form
  * @returns {Promise<CloudNestOutput>} - Structured recommendation for UI cards
- *
- * USAGE in React component:
- *   const result = await generateCloudRecommendation(formData);
- *   // Pass result to your Zustand store → render as glassmorphism grid cards
  */
 export async function generateCloudRecommendation(projectData: CloudNestInput): Promise<CloudNestOutput> {
   return cloudNestRecommendationFlow(projectData);
