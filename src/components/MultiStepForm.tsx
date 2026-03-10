@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useCloudNestStore } from "@/lib/store/useCloudNestStore";
 import { GlassCard } from "./GlassCard";
 import { Input } from "@/components/ui/input";
@@ -9,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { generateCloudRecommendation } from "@/ai/flows/ai-cloud-recommendation-flow";
+import { validateStepTechnicality } from "@/ai/flows/validate-step-flow";
 import { ArrowRight, ArrowLeft, Loader2, Rocket, Code, Database, Users, ShieldCheck, AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useFirestore, useUser, setDocumentNonBlocking } from "@/firebase";
@@ -17,6 +19,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 export function MultiStepForm() {
   const { currentStep, setStep, formData, setFormData, setLoading, isLoading, setRecommendation, setView, setError, error } = useCloudNestStore();
+  const [isValidating, setIsValidating] = useState(false);
   const db = useFirestore();
   const { user } = useUser();
 
@@ -37,16 +40,43 @@ export function MultiStepForm() {
     }
   };
 
-  const handleNext = () => {
-    if (isStepValid()) {
-      setStep(currentStep + 1);
-      setError(null);
-    } else {
+  const handleNext = async () => {
+    if (!isStepValid()) {
       setError("All fields in this step are mandatory.");
+      return;
     }
+
+    setError(null);
+
+    // AI Validation for specific steps
+    if (currentStep === 1 || currentStep === 3) {
+      setIsValidating(true);
+      try {
+        const validationResult = await validateStepTechnicality({
+          step_type: currentStep === 1 ? 'description' : 'tech_stack',
+          data: currentStep === 1 ? formData.project_description : formData.tech_stack,
+        });
+
+        if (!validationResult.is_valid) {
+          setError(validationResult.rejection_reason || "The AI detected irrelevant technical data. Please check your inputs.");
+          setIsValidating(false);
+          return;
+        }
+      } catch (err) {
+        console.error("Step validation failed", err);
+        // Fail open or closed based on preference, here we continue
+      } finally {
+        setIsValidating(false);
+      }
+    }
+
+    setStep(currentStep + 1);
   };
 
-  const handlePrev = () => setStep(currentStep - 1);
+  const handlePrev = () => {
+    setError(null);
+    setStep(currentStep - 1);
+  };
 
   const handleSubmit = async () => {
     if (!user) {
@@ -65,7 +95,7 @@ export function MultiStepForm() {
       const result = await generateCloudRecommendation(formData as any);
       
       if (!result.is_valid_input) {
-        setError(result.rejection_reason || "The AI detected irrelevant technical data. Please check your tech stack and description.");
+        setError(result.rejection_reason || "The AI detected irrelevant technical data. Please check your project details.");
         setLoading(false);
         return;
       }
@@ -236,10 +266,10 @@ export function MultiStepForm() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="free_tier">Max Free Tier Usage</SelectItem>
-                      <SelectItem value="less_than_20">Economy (&lt;$20/mo)</SelectItem>
-                      <SelectItem value="20_100">Standard ($20-$100/mo)</SelectItem>
-                      <SelectItem value="100_plus">Enterprise ($100+/mo)</SelectItem>
+                      <SelectItem value="free_tier">Free Tier Only</SelectItem>
+                      <SelectItem value="less_than_20">Low (&lt;$20)</SelectItem>
+                      <SelectItem value="20_100">Standard ($20-$100)</SelectItem>
+                      <SelectItem value="100_plus">Enterprise ($100+)</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -333,6 +363,7 @@ export function MultiStepForm() {
             <Button 
               variant="outline" 
               onClick={handlePrev} 
+              disabled={isValidating}
               className="flex-1 h-14 rounded-2xl border-white/5 bg-white/[0.03] hover:bg-white/[0.08]"
             >
               <ArrowLeft className="w-4 h-4 mr-2" /> Back
@@ -342,13 +373,17 @@ export function MultiStepForm() {
           {currentStep < 4 ? (
             <Button 
               onClick={handleNext} 
-              disabled={!isStepValid()}
+              disabled={!isStepValid() || isValidating}
               className={cn(
                 "flex-[2] h-14 rounded-2xl text-white text-lg font-bold transition-all",
                 isStepValid() ? "bg-primary glow-primary hover:bg-primary/90" : "bg-white/5 text-muted-foreground cursor-not-allowed opacity-50"
               )}
             >
-              Next Step <ArrowRight className="w-5 h-5 ml-2" />
+              {isValidating ? (
+                <><Loader2 className="w-5 h-5 animate-spin mr-2" /> Validating...</>
+              ) : (
+                <>Next Step <ArrowRight className="w-5 h-5 ml-2" /></>
+              )}
             </Button>
           ) : (
             <Button 
