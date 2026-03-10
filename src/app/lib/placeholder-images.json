@@ -1,0 +1,11 @@
+
+{
+  "placeholderImages": [
+    {
+      "id": "cloud-hero",
+      "description": "Abstract cloud infrastructure visualization",
+      "imageUrl": "https://picsum.photos/seed/cloud1/1200/600",
+      "imageHint": "cloud computing"
+    }
+  ]
+}
