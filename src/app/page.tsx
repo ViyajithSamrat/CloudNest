@@ -1,4 +1,3 @@
-
 "use client";
 
 import { Header } from "@/components/Header";
@@ -18,7 +17,7 @@ export default function Home() {
     return (
       <div className="relative min-h-screen flex items-center justify-center bg-[#050508]">
         <div className="absolute inset-0 z-0">
-          <RippleGrid opacity={0.3} gridSize={12} />
+          <RippleGrid opacity={0.3} />
         </div>
         <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-primary relative z-10" />
       </div>
