@@ -21,13 +21,13 @@ type Props = {
 
 const RippleGrid: React.FC<Props> = ({
   enableRainbow = false,
-  gridColor = '#8b5cf6', // CloudNest Primary Purple
+  gridColor = '#1ee3ff', // Vibrant Electric Cyan for high blue intensity
   rippleIntensity = 0.05,
   gridSize = 8.0,
-  gridThickness = 20.0,
+  gridThickness = 25.0, // Increased thickness for more presence
   fadeDistance = 1.2,
   vignetteStrength = 2.5,
-  glowIntensity = 0.15,
+  glowIntensity = 0.35, // Increased glow for intensity
   opacity = 0.6,
   gridRotation = 15,
   mouseInteraction = true,
