@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useRef, useEffect } from 'react';
@@ -21,13 +20,13 @@ type Props = {
 
 const RippleGrid: React.FC<Props> = ({
   enableRainbow = false,
-  gridColor = '#1ee3ff', // Vibrant Electric Cyan for high blue intensity
+  gridColor = '#a855f7', // Vibrant CloudNest Purple (matching --primary)
   rippleIntensity = 0.05,
   gridSize = 8.0,
-  gridThickness = 25.0, // Increased thickness for more presence
+  gridThickness = 25.0,
   fadeDistance = 1.2,
   vignetteStrength = 2.5,
-  glowIntensity = 0.35, // Increased glow for intensity
+  glowIntensity = 0.35,
   opacity = 0.6,
   gridRotation = 15,
   mouseInteraction = true,
