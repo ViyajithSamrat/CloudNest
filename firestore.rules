@@ -3,90 +3,113 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * CLOUDNEST SECURITY RULES (PROTOTYPING MODE)
-     * 
-     * Core Philosophy:
-     * This ruleset enforces a strict User-Ownership model. All data is architected to be 
-     * fundamentally private, where access is granted only to the authenticated user 
-     * who "owns" the specific data branch or document.
-     * 
+     * FIREBASE SECURITY RULES DOCUMENTATION
+     *
+     * Core Philosophy: 
+     * This ruleset enforces a strict User-Ownership model. Access is strictly compartmentalized 
+     * by the Firebase Authentication UID. Users have full control over their own data tree 
+     * but are completely isolated from the data of other users.
+     *
      * Data Structure:
-     * The database follows a hierarchical structure starting with root-level user profiles 
-     * at `/users/{userId}`. User-specific data, such as cloud infrastructure 
-     * recommendations, is stored in nested subcollections under the corresponding user.
-     * 
+     * All application data is organized hierarchically under the /users/{userId} path.
+     * - /users/{userId}: The primary profile for a user, containing credit balances.
+     * - /users/{userId}/recommendations/{id}: AI-generated infrastructure reports owned by the user.
+     * - /users/{userId}/creditTransactions/{id}: Ledger of credit usage and purchases.
+     *
      * Key Security Decisions:
-     * 1. Path-Based Authorization: All paths include a `{userId}` wildcard that must 
-     *    match the authenticated user's UID (`request.auth.uid`).
-     * 2. Denormalized Context: Documents (like CloudRecommendations) include a 
-     *    denormalized `userId` field. This allows for fast, independent authorization 
-     *    checks without performing cross-document `get()` lookups.
-     * 3. Relational Integrity: On document creation, the rules enforce that internal 
-     *    ID and owner fields match the Firestore path parameters.
-     * 4. Prototyping Flexibility: While ownership is strictly enforced, the schema 
-     *    (field types and non-relational properties) is flexible to allow for rapid 
-     *    iteration of the recommendation engine.
+     * 1. Path-Based Authorization: We rely on the {userId} in the document path matching the 
+     *    authenticated user's UID (request.auth.uid) for nearly all authorization decisions.
+     * 2. Denormalization for Performance: Each sub-document (recommendations, transactions) 
+     *    contains a 'userId' field. We validate this field against the path segment to ensure 
+     *    relational integrity without requiring costly cross-document lookups.
+     * 3. Prototyping Flexibility: While we strictly enforce "who" can access data, we allow 
+     *    flexible "data shapes" to facilitate rapid development and iteration of features.
+     * 4. Relational Integrity: On creation, we ensure that internal ownership fields 
+     *    match the authenticated user's identity to prevent data spoofing.
      */
 
-    // --- Global Helper Functions ---
+    // --- Helper Functions ---
 
-    /** @description Checks if the request is from an authenticated user. */
+    /**
+     * @description Checks if the request is from a signed-in user.
+     */
     function isSignedIn() {
       return request.auth != null;
     }
 
-    /** @description Checks if the authenticated user's UID matches the provided userId. */
+    /**
+     * @description Checks if the provided userId matches the authenticated user's UID.
+     */
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    /** @description Ensures the document exists and the authenticated user is the owner. */
+    /**
+     * @description Combines ownership check with existence check for updates and deletes.
+     */
     function isExistingOwner(userId) {
-      return resource != null && isOwner(userId);
+      return isOwner(userId) && resource != null;
     }
 
     // --- Collection Rules ---
 
     /**
-     * @description Rules for individual user profiles. Access is strictly owner-only.
+     * @description Rules for the UserProfile entity. Users can manage their own profile.
      * @path /users/{userId}
-     * @allow (get) If the user is signed in and requesting their own UID.
-     * @deny (list) If a user attempts to browse all user profiles.
-     * @principle Restricts access to a user's own data tree and validates path/data consistency.
+     * @allow (get) If the user is viewing their own profile.
+     * @deny (list) Prevent broad user discovery.
+     * @principle Enforces path-based identity and self-creation consistency.
      */
     match /users/{userId} {
       allow get: if isOwner(userId);
-      allow list: if isOwner(userId);
+      allow list: if false; // Users should not be able to list the entire directory of users.
       
-      allow create: if isOwner(userId) 
-        && request.resource.data.id == userId;
+      // On create, ensure the internal ID fields match the path ID/Auth UID.
+      allow create: if isOwner(userId) && request.resource.data.externalAuthId == userId;
       
-      allow update: if isExistingOwner(userId) 
-        && request.resource.data.id == resource.data.id;
+      // On update, ensure ownership is not transferred to another UID.
+      allow update: if isExistingOwner(userId) && request.resource.data.externalAuthId == resource.data.externalAuthId;
       
       allow delete: if isExistingOwner(userId);
+    }
 
-      /**
-       * @description Rules for cloud recommendations. Subcollection of UserProfile.
-       * @path /users/{userId}/recommendations/{projectName}
-       * @allow (create) If userId in data and path match auth.uid.
-       * @deny (update) If the user attempts to change the owner (userId) or project ID.
-       * @principle Enforces strict ownership and denormalized relational integrity.
-       */
-      match /recommendations/{projectName} {
-        allow get: if isOwner(userId);
-        allow list: if isOwner(userId);
+    /**
+     * @description Rules for AI recommendations. Access is restricted to the specific user who generated them.
+     * @path /users/{userId}/recommendations/{recommendationId}
+     * @allow (create) If the user is creating a recommendation in their own subcollection.
+     * @deny (update) If a user attempts to change the userId of an existing recommendation.
+     * @principle Validates relational integrity between the subcollection path and the document data.
+     */
+    match /users/{userId}/recommendations/{recommendationId} {
+      allow get, list: if isOwner(userId);
+      
+      // Ensure the userId field in the document matches the path for consistency.
+      allow create: if isOwner(userId) && request.resource.data.userId == userId;
+      
+      // Prevent ownership transfer on update.
+      allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
+      
+      allow delete: if isExistingOwner(userId);
+    }
 
-        allow create: if isOwner(userId) 
-          && request.resource.data.userId == userId 
-          && request.resource.data.id == projectName;
-
-        allow update: if isExistingOwner(userId) 
-          && request.resource.data.userId == resource.data.userId 
-          && request.resource.data.id == resource.data.id;
-
-        allow delete: if isExistingOwner(userId);
-      }
+    /**
+     * @description Rules for Credit Transactions. These are private records of billing events.
+     * @path /users/{userId}/creditTransactions/{transactionId}
+     * @allow (list) If the user is viewing their own transaction history.
+     * @deny (create) If the userId field in the transaction does not match the authenticated user.
+     * @principle Enforces strict user-scoped visibility and data-path alignment.
+     */
+    match /users/{userId}/creditTransactions/{transactionId} {
+      allow get, list: if isOwner(userId);
+      
+      // Note: In a production environment, transactions might be read-only for the client 
+      // and only writable by a system-level Admin SDK/Cloud Function. 
+      // For prototyping, we allow the owner to manage their transaction records.
+      allow create: if isOwner(userId) && request.resource.data.userId == userId;
+      
+      allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
+      
+      allow delete: if isExistingOwner(userId);
     }
   }
 }
