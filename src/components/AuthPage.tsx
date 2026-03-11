@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -22,7 +23,7 @@ export function AuthPage() {
     let message = "An unexpected error occurred. Please try again.";
     
     if (error.code === 'auth/operation-not-allowed') {
-      message = "This sign-in method is not enabled in the Firebase Console. Please enable it in Authentication > Sign-in method.";
+      message = "This sign-in method is not enabled in the Firebase Console.";
     } else if (error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password') {
       message = "Invalid email or password.";
     } else if (error.code === 'auth/email-already-in-use') {
@@ -83,7 +84,7 @@ export function AuthPage() {
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-4">
-      <div className="mb-12 text-center space-y-4">
+      <div className="mb-12 text-center space-y-4 relative z-10">
         <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary to-secondary flex items-center justify-center glow-primary mx-auto mb-6">
           <Zap className="text-white w-8 h-8 fill-white" />
         </div>
@@ -95,7 +96,7 @@ export function AuthPage() {
         </p>
       </div>
 
-      <GlassCard className="w-full max-w-md p-8 border-white/5 bg-[#0D0D14]/80 backdrop-blur-xl rounded-[2.5rem] shadow-2xl relative overflow-hidden">
+      <GlassCard className="w-full max-w-md p-8 border-white/5 bg-[#0D0D14]/80 backdrop-blur-xl rounded-[2.5rem] shadow-2xl relative overflow-hidden z-10">
         <div className="absolute top-0 right-0 w-64 h-64 bg-primary/5 blur-[100px] -z-10" />
         
         <Tabs defaultValue="login" className="w-full">
@@ -111,10 +112,10 @@ export function AuthPage() {
                   <Label className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">Email Address</Label>
                   <div className="relative">
                     <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                    <Input 
+                    <input 
                       type="email" 
                       placeholder="name@example.com" 
-                      className="h-14 pl-12 bg-white/[0.03] border-white/5 rounded-xl focus:ring-primary"
+                      className="h-14 w-full pl-12 bg-white/[0.03] border border-white/5 rounded-xl focus:ring-primary focus:outline-none text-white px-4"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       required
@@ -126,10 +127,10 @@ export function AuthPage() {
                   <Label className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">Password</Label>
                   <div className="relative">
                     <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                    <Input 
+                    <input 
                       type="password" 
                       placeholder="••••••••" 
-                      className="h-14 pl-12 bg-white/[0.03] border-white/5 rounded-xl focus:ring-primary"
+                      className="h-14 w-full pl-12 bg-white/[0.03] border border-white/5 rounded-xl focus:ring-primary focus:outline-none text-white px-4"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       required
@@ -155,10 +156,10 @@ export function AuthPage() {
                   <Label className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">Email Address</Label>
                   <div className="relative">
                     <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                    <Input 
+                    <input 
                       type="email" 
                       placeholder="name@example.com" 
-                      className="h-14 pl-12 bg-white/[0.03] border-white/5 rounded-xl focus:ring-primary"
+                      className="h-14 w-full pl-12 bg-white/[0.03] border border-white/5 rounded-xl focus:ring-primary focus:outline-none text-white px-4"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       required
@@ -170,10 +171,10 @@ export function AuthPage() {
                   <Label className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">Password</Label>
                   <div className="relative">
                     <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                    <Input 
+                    <input 
                       type="password" 
                       placeholder="Create a password" 
-                      className="h-14 pl-12 bg-white/[0.03] border-white/5 rounded-xl focus:ring-primary"
+                      className="h-14 w-full pl-12 bg-white/[0.03] border border-white/5 rounded-xl focus:ring-primary focus:outline-none text-white px-4"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       required
