@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -11,10 +12,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Checkbox } from "@/components/ui/checkbox";
 import { generateCloudRecommendation } from "@/ai/flows/ai-cloud-recommendation-flow";
 import { validateStepTechnicality } from "@/ai/flows/validate-step-flow";
-import { ArrowRight, ArrowLeft, Loader2, Rocket, Code, Database, Users, ShieldCheck, AlertCircle } from "lucide-react";
+import { ArrowRight, ArrowLeft, Loader2, Rocket, Code, Database, Users, ShieldCheck, AlertCircle, Coins } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useFirestore, useUser, setDocumentNonBlocking } from "@/firebase";
-import { doc, serverTimestamp } from "firebase/firestore";
+import { useFirestore, useUser, setDocumentNonBlocking, updateDocumentNonBlocking, useDoc, useMemoFirebase } from "@/firebase";
+import { doc, serverTimestamp, collection } from "firebase/firestore";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 export function MultiStepForm() {
@@ -22,6 +23,13 @@ export function MultiStepForm() {
   const [isValidating, setIsValidating] = useState(false);
   const db = useFirestore();
   const { user } = useUser();
+
+  const userProfileQuery = useMemoFirebase(() => {
+    if (!db || !user) return null;
+    return doc(db, "users", user.uid);
+  }, [db, user]);
+
+  const { data: profile } = useDoc(userProfileQuery);
 
   const isStepValid = () => {
     switch (currentStep) {
@@ -48,7 +56,6 @@ export function MultiStepForm() {
 
     setError(null);
 
-    // AI Validation for specific steps
     if (currentStep === 1 || currentStep === 3) {
       setIsValidating(true);
       try {
@@ -64,7 +71,6 @@ export function MultiStepForm() {
         }
       } catch (err) {
         console.error("Step validation failed", err);
-        // Fail open or closed based on preference, here we continue
       } finally {
         setIsValidating(false);
       }
@@ -79,8 +85,13 @@ export function MultiStepForm() {
   };
 
   const handleSubmit = async () => {
-    if (!user) {
-      setError("Please wait until authentication is complete.");
+    if (!user || !profile) {
+      setError("Please wait until authentication and profile sync are complete.");
+      return;
+    }
+
+    if (profile.credits < 5) {
+      setError("Insufficient credits. Generating a recommendation costs 5 credits. You have " + profile.credits + " credits.");
       return;
     }
 
@@ -100,15 +111,14 @@ export function MultiStepForm() {
         return;
       }
 
-      // Save to Firestore
       if (db) {
-        const docRef = doc(db, "users", user.uid, "recommendations", formData.project_name!);
+        // 1. Save Recommendation
+        const recId = `${formData.project_name}-${Date.now()}`;
+        const docRef = doc(db, "users", user.uid, "recommendations", recId);
         const cloudRec = {
-          id: formData.project_name!,
+          id: recId,
           userId: user.uid,
           createdAt: new Date().toISOString(),
-          timestamp: serverTimestamp(),
-          // Flattened Input
           inputProjectName: formData.project_name,
           inputProjectDescription: formData.project_description,
           inputUserBase: formData.user_base,
@@ -124,7 +134,6 @@ export function MultiStepForm() {
           inputPreferredProvider: formData.preferred_provider,
           inputMonthlyBudget: formData.monthly_budget,
           inputNeedsDevops: !!formData.needs_devops,
-          // Flattened Output
           outputProjectName: result.project_name,
           outputSummary: result.summary,
           outputRecommendationCloudProvider: result.recommendation.cloud_provider,
@@ -144,8 +153,26 @@ export function MultiStepForm() {
           outputDecisionRationale: result.decision_rationale,
           outputNextSteps: result.next_steps,
         };
-        
         setDocumentNonBlocking(docRef, cloudRec, { merge: true });
+
+        // 2. Deduct Credits
+        const userRef = doc(db, "users", user.uid);
+        updateDocumentNonBlocking(userRef, { 
+          credits: profile.credits - 5,
+          updatedAt: new Date().toISOString()
+        });
+
+        // 3. Record Transaction
+        const transactionRef = doc(collection(db, "users", user.uid, "creditTransactions"));
+        setDocumentNonBlocking(transactionRef, {
+          id: transactionRef.id,
+          userId: user.uid,
+          type: 'projectCost',
+          amount: -5,
+          description: `AI Audit: ${formData.project_name}`,
+          recommendationId: recId,
+          createdAt: new Date().toISOString()
+        }, { merge: true });
       }
 
       setRecommendation(result);
@@ -183,9 +210,16 @@ export function MultiStepForm() {
       {error && (
         <Alert variant="destructive" className="mb-6 bg-destructive/10 border-destructive/20 text-destructive rounded-2xl animate-in fade-in slide-in-from-top-2">
           <AlertCircle className="h-4 w-4" />
-          <AlertTitle>Validation Error</AlertTitle>
+          <AlertTitle>Action Required</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
+      )}
+
+      {!error && currentStep === 1 && (
+         <div className="mb-6 flex items-center justify-center gap-2 text-primary font-bold animate-pulse">
+            <Coins className="w-5 h-5" />
+            <span className="text-sm">Audit Cost: 5 Credits</span>
+         </div>
       )}
 
       <GlassCard 

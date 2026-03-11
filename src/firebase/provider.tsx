@@ -1,8 +1,9 @@
+
 'use client';
 
 import React, { DependencyList, createContext, useContext, ReactNode, useMemo, useState, useEffect } from 'react';
 import { FirebaseApp } from 'firebase/app';
-import { Firestore } from 'firebase/firestore';
+import { Firestore, doc, getDoc, setDoc } from 'firebase/firestore';
 import { Auth, User, onAuthStateChanged } from 'firebase/auth';
 import { FirebaseErrorListener } from '@/components/FirebaseErrorListener'
 
@@ -43,7 +44,7 @@ export interface FirebaseServicesAndUser {
 }
 
 // Return type for useUser() - specific to user auth state
-export interface UserHookResult { // Renamed from UserAuthHookResult for consistency if desired, or keep as UserAuthHookResult
+export interface UserHookResult {
   user: User | null;
   isUserLoading: boolean;
   userError: Error | null;
@@ -66,6 +67,27 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
     isUserLoading: true, // Start loading until first auth event
     userError: null,
   });
+
+  // Sync UserProfile in Firestore
+  useEffect(() => {
+    if (userAuthState.user && firestore) {
+      const userRef = doc(firestore, 'users', userAuthState.user.uid);
+      getDoc(userRef).then((snapshot) => {
+        if (!snapshot.exists()) {
+          // Initialize user with 15 free credits
+          setDoc(userRef, {
+            id: userAuthState.user!.uid,
+            externalAuthId: userAuthState.user!.uid,
+            email: userAuthState.user!.email,
+            displayName: userAuthState.user!.displayName || 'Cloud Enthusiast',
+            credits: 15,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          });
+        }
+      });
+    }
+  }, [userAuthState.user, firestore]);
 
   // Effect to subscribe to Firebase auth state changes
   useEffect(() => {
@@ -170,7 +192,7 @@ export function useMemoFirebase<T>(factory: () => T, deps: DependencyList): T | 
  * This provides the User object, loading status, and any auth errors.
  * @returns {UserHookResult} Object with user, isUserLoading, userError.
  */
-export const useUser = (): UserHookResult => { // Renamed from useAuthUser
-  const { user, isUserLoading, userError } = useFirebase(); // Leverages the main hook
+export const useUser = (): UserHookResult => {
+  const { user, isUserLoading, userError } = useFirebase();
   return { user, isUserLoading, userError };
 };

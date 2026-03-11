@@ -1,7 +1,7 @@
 
 "use client";
 
-import { History, PlusCircle, User, Zap, LogOut, Settings, CreditCard } from "lucide-react";
+import { History, PlusCircle, User, Zap, LogOut, Settings, CreditCard, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { 
   DropdownMenu, 
@@ -13,17 +13,37 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useCloudNestStore } from "@/lib/store/useCloudNestStore";
 import { cn } from "@/lib/utils";
-import { useUser, useAuth } from "@/firebase";
+import { useUser, useAuth, useFirestore, useDoc, useMemoFirebase } from "@/firebase";
+import { doc } from "firebase/firestore";
+import { createCheckoutSession } from "@/lib/actions/stripe";
 
 export function Header() {
   const { view, setView, reset } = useCloudNestStore();
   const { user } = useUser();
   const auth = useAuth();
+  const db = useFirestore();
+
+  const userProfileQuery = useMemoFirebase(() => {
+    if (!db || !user) return null;
+    return doc(db, "users", user.uid);
+  }, [db, user]);
+
+  const { data: profile } = useDoc(userProfileQuery);
 
   const handleSignOut = () => {
     if (auth) {
       auth.signOut();
       reset();
+    }
+  };
+
+  const handleTopUp = async () => {
+    if (!user) return;
+    try {
+      const url = await createCheckoutSession(user.uid);
+      if (url) window.location.href = url;
+    } catch (error) {
+      console.error("Payment initiation failed", error);
     }
   };
 
@@ -75,9 +95,12 @@ export function Header() {
         <div className="flex items-center gap-4">
           <div className="hidden sm:flex flex-col items-end">
             <span className="text-xs font-bold text-white">
-              {user?.isAnonymous ? "Guest Account" : user?.email?.split('@')[0] || "Pro Account"}
+              {user?.isAnonymous ? "Guest Account" : user?.displayName || user?.email?.split('@')[0] || "Pro Account"}
             </span>
-            <span className="text-[10px] text-primary font-bold">5 Credits left</span>
+            <div className="flex items-center gap-1.5">
+              <Sparkles className="w-3 h-3 text-secondary animate-pulse" />
+              <span className="text-[10px] text-primary font-bold">{profile?.credits ?? '...'} Credits</span>
+            </div>
           </div>
           
           <DropdownMenu>
@@ -96,9 +119,12 @@ export function Header() {
                 {user?.email || "Anonymous User"}
               </div>
               <DropdownMenuSeparator className="bg-white/5" />
-              <DropdownMenuItem className="rounded-lg gap-2 cursor-pointer focus:bg-primary/20 focus:text-primary transition-colors">
+              <DropdownMenuItem 
+                onClick={handleTopUp}
+                className="rounded-lg gap-2 cursor-pointer focus:bg-secondary/20 focus:text-secondary transition-colors"
+              >
                 <CreditCard className="w-4 h-4" />
-                <span>Billing</span>
+                <span>Buy Credits</span>
               </DropdownMenuItem>
               <DropdownMenuItem className="rounded-lg gap-2 cursor-pointer focus:bg-primary/20 focus:text-primary transition-colors">
                 <Settings className="w-4 h-4" />
