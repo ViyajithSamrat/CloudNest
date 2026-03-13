@@ -1,0 +1,358 @@
+{
+  "entities": {
+    "UserProfile": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "UserProfile",
+      "type": "object",
+      "description": "Stores user profile information, including their display name, email, and current credit balance. Assumes external authentication is handled.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the UserProfile entity."
+        },
+        "externalAuthId": {
+          "type": "string",
+          "description": "Unique identifier from the external authentication system (e.g., Firebase Auth UID). (Relationship: ExternalAuthSystem 1:1 UserProfile)"
+        },
+        "email": {
+          "type": "string",
+          "description": "The user's email address.",
+          "format": "email"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "The user's display name or username."
+        },
+        "credits": {
+          "type": "number",
+          "description": "The current credit balance available to the user for generating recommendations. Users get 15 free credits monthly, then pay for additional credits."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the user profile was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the user profile was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "externalAuthId",
+        "credits",
+        "createdAt"
+      ]
+    },
+    "Recommendation": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Recommendation",
+      "type": "object",
+      "description": "Stores a complete AI-generated cloud infrastructure recommendation for a specific project, including all input parameters and the detailed output. Generating a recommendation costs 5 credits.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Recommendation entity."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to the UserProfile who generated this recommendation. (Relationship: UserProfile 1:N Recommendation)"
+        },
+        "projectName": {
+          "type": "string",
+          "description": "Name of the demo project as provided by the user."
+        },
+        "projectDescription": {
+          "type": "string",
+          "description": "A brief description of what the project does, as provided by the user."
+        },
+        "userBase": {
+          "type": "string",
+          "description": "The target user base for the project (e.g., personal, startup, enterprise)."
+        },
+        "projectStage": {
+          "type": "string",
+          "description": "The current development stage of the project (e.g., idea, mvp, production)."
+        },
+        "techStackFrontend": {
+          "type": "string",
+          "description": "The frontend technology used in the project (e.g., React, Next.js, Vue)."
+        },
+        "techStackBackend": {
+          "type": "string",
+          "description": "The backend technology used in the project (e.g., Node.js, Python, Go)."
+        },
+        "techStackDatabase": {
+          "type": "string",
+          "description": "The database technology used in the project (e.g., PostgreSQL, MongoDB, Firebase)."
+        },
+        "realTimeFeatures": {
+          "type": "boolean",
+          "description": "Indicates if real-time features are required for the project."
+        },
+        "fileStorageNeeded": {
+          "type": "boolean",
+          "description": "Indicates if file or media storage is needed for the project."
+        },
+        "monthlyActiveUsers": {
+          "type": "string",
+          "description": "The estimated monthly active users for the project (e.g., <1K, 1K-10K)."
+        },
+        "monthlyDataTransfer": {
+          "type": "string",
+          "description": "The estimated monthly data transfer for the project (e.g., <10GB, 10-100GB)."
+        },
+        "trafficPattern": {
+          "type": "string",
+          "description": "The expected traffic pattern for the project (e.g., bursty, consistent, unknown)."
+        },
+        "preferredProvider": {
+          "type": "string",
+          "description": "The user's preferred cloud provider (e.g., AWS, GCP, Azure, no_preference)."
+        },
+        "monthlyBudget": {
+          "type": "string",
+          "description": "The user's monthly budget for cloud services (e.g., free_tier, <$20, $20-$100, $100+)."
+        },
+        "needsDevops": {
+          "type": "boolean",
+          "description": "Indicates if CI/CD and DevOps tooling are needed for the project."
+        },
+        "summary": {
+          "type": "string",
+          "description": "A 2–3 sentence summary of the project as generated by the AI."
+        },
+        "recommendationCloudProvider": {
+          "type": "string",
+          "description": "The cloud provider recommended by the AI (e.g., AWS, GCP, Azure)."
+        },
+        "recommendationProviderReason": {
+          "type": "string",
+          "description": "The AI's justification for the recommended cloud provider."
+        },
+        "recommendationPrimaryService": {
+          "type": "string",
+          "description": "The primary cloud service recommended for the project (e.g., Cloud Run, AWS Lambda, Azure App Service)."
+        },
+        "recommendationServiceReason": {
+          "type": "string",
+          "description": "The AI's justification for the recommended primary service."
+        },
+        "recommendationArchitecturePattern": {
+          "type": "string",
+          "description": "The recommended architecture pattern (e.g., Serverless, Microservices, Monolith on PaaS)."
+        },
+        "recommendationResourceType": {
+          "type": "string",
+          "description": "The recommended resource type for the primary service (e.g., Serverless Function, Container, VM, PaaS)."
+        },
+        "recommendationDatabase": {
+          "type": "string",
+          "description": "The recommended managed database service for the project."
+        },
+        "recommendationStorage": {
+          "type": "string",
+          "description": "The recommended storage service, if applicable (can be null)."
+        },
+        "recommendationCdn": {
+          "type": "string",
+          "description": "The recommended CDN service, if applicable (can be null)."
+        },
+        "recommendationCiCd": {
+          "type": "string",
+          "description": "The recommended CI/CD service, if applicable (can be null)."
+        },
+        "costEstimateMonthlyTraffic": {
+          "type": "string",
+          "description": "An estimate of monthly traffic (e.g., ~10K MAU, ~50GB transfer) for cost estimation."
+        },
+        "costEstimateEstimatedMonthlyCost": {
+          "type": "string",
+          "description": "The estimated monthly cost for the recommended solution (e.g., $0–$5 on free tier / ~$18/month)."
+        },
+        "costEstimateCostTier": {
+          "type": "string",
+          "description": "The estimated cost tier (e.g., Free, Low, Medium, High)."
+        },
+        "costEstimateCostSavingTips": {
+          "type": "array",
+          "description": "An array of practical tips for saving costs.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "alternativesJson": {
+          "type": "string",
+          "description": "A JSON string representing an array of up to 2 alternative cloud solutions, each with provider, service, and trade-off details. (e.g., '[{\"provider\":\"AWS\",\"service\":\"ECS\",\"trade_off\":\"Higher operational overhead\"}]')"
+        },
+        "decisionRationale": {
+          "type": "string",
+          "description": "A 3–5 sentence technical justification for the primary recommendation, referencing user inputs."
+        },
+        "nextSteps": {
+          "type": "array",
+          "description": "An array of up to 4 actionable deployment or setup steps for the recommended solution.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the recommendation was generated and saved.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "projectName",
+        "projectDescription",
+        "userBase",
+        "projectStage",
+        "techStackFrontend",
+        "techStackBackend",
+        "techStackDatabase",
+        "realTimeFeatures",
+        "fileStorageNeeded",
+        "monthlyActiveUsers",
+        "monthlyDataTransfer",
+        "trafficPattern",
+        "preferredProvider",
+        "monthlyBudget",
+        "needsDevops",
+        "summary",
+        "recommendationCloudProvider",
+        "recommendationProviderReason",
+        "recommendationPrimaryService",
+        "recommendationServiceReason",
+        "recommendationArchitecturePattern",
+        "recommendationResourceType",
+        "recommendationDatabase",
+        "costEstimateMonthlyTraffic",
+        "costEstimateEstimatedMonthlyCost",
+        "costEstimateCostTier",
+        "costEstimateCostSavingTips",
+        "alternativesJson",
+        "decisionRationale",
+        "nextSteps",
+        "createdAt"
+      ]
+    },
+    "CreditTransaction": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "CreditTransaction",
+      "type": "object",
+      "description": "Records every credit-related transaction for a user, including initial grants, deductions for recommendations, and purchases of additional credits via Stripe.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the CreditTransaction entity."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to the UserProfile involved in this transaction. (Relationship: UserProfile 1:N CreditTransaction)"
+        },
+        "type": {
+          "type": "string",
+          "description": "The type of credit transaction (e.g., 'initialGrant' for monthly free credits, 'projectCost' for generating a recommendation, 'purchase' for buying credits)."
+        },
+        "amount": {
+          "type": "number",
+          "description": "The number of credits added or deducted. Positive for credit gain, negative for credit cost."
+        },
+        "description": {
+          "type": "string",
+          "description": "A human-readable description of the transaction (e.g., 'Monthly free credit grant', 'Cost for Project Alpha recommendation', 'Stripe credit purchase')."
+        },
+        "recommendationId": {
+          "type": "string",
+          "description": "Optional reference to the Recommendation entity if this transaction is associated with generating a project recommendation. (Relationship: Recommendation 1:N CreditTransaction)"
+        },
+        "stripeCheckoutSessionId": {
+          "type": "string",
+          "description": "Optional ID from Stripe if this transaction involved a credit purchase via a Stripe Checkout Session."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the credit transaction occurred.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "type",
+        "amount",
+        "createdAt"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "UserProfile",
+          "schema": {
+            "$ref": "#/backend/entities/UserProfile"
+          },
+          "description": "Stores individual user profiles. The document ID is the Firebase Authentication UID. Includes current credit balance for billing purposes.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique Firebase Authentication UID of the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/recommendations/{recommendationId}",
+        "definition": {
+          "entityName": "Recommendation",
+          "schema": {
+            "$ref": "#/backend/entities/Recommendation"
+          },
+          "description": "Stores AI-generated cloud recommendations, securely owned by a specific user. The 'userId' field in the document denormalizes ownership for simpler security rules.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique Firebase Authentication UID of the owning user."
+            },
+            {
+              "name": "recommendationId",
+              "description": "The unique identifier for a specific cloud recommendation (e.g., derived from project name or an auto-ID)."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/creditTransactions/{transactionId}",
+        "definition": {
+          "entityName": "CreditTransaction",
+          "schema": {
+            "$ref": "#/backend/entities/CreditTransaction"
+          },
+          "description": "Records all credit transactions (initial grants, deductions for recommendations, purchases) for a specific user. The 'userId' field in the document denormalizes ownership for simpler security rules.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique Firebase Authentication UID of the user involved in the transaction."
+            },
+            {
+              "name": "transactionId",
+              "description": "The unique identifier for a specific credit transaction."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed with a strong emphasis on Authorization Independence and adherence to QAPs (Queries Are Not Filters), as mandated by the core design principles. This is achieved primarily through a path-based ownership model and strategic denormalization.\n\n1.  **User Profiles (`/users/{userId}`):** User data is stored in a top-level collection `/users`, where each document's ID (`{userId}`) directly corresponds to the Firebase Authentication UID (`request.auth.uid`). This establishes immediate, unambiguous ownership for user profiles, allowing simple security rules like `allow read, update: if request.auth.uid == userId;` without any `get()` calls. The `UserProfile` document itself contains the `credits` balance, which is critical for the billing segment.\n\n2.  **User-Owned Subcollections (`/users/{userId}/recommendations/{recommendationId}` and `/users/{userId}/creditTransactions/{transactionId}`):** For data strongly owned by a user, such as `Recommendation` and `CreditTransaction` entities, a hierarchical structure is employed. These are stored as subcollections under the respective user's document. Each document within these subcollections (`Recommendation`, `CreditTransaction`) explicitly includes the `userId` field, denormalizing the ownership information directly into the document's data. This allows security rules to authorize access (read, write, list) by comparing `request.auth.uid` with the `userId` in the path and/or the `userId` field within the document itself, again eliminating the need for expensive and complex `get()` calls to parent documents.\n\n**Authorization Independence and QAPs:**\n*   **Authorization Independence:** By making `request.auth.uid` directly accessible as the document ID for `UserProfile` and explicitly including `userId` within the `Recommendation` and `CreditTransaction` documents (matching the parent path `userId`), authorization decisions can be made based solely on the `request.auth.uid` and the document/path data (`resource.data.userId` or `{userId}` from the path). This entirely avoids `get()` calls, ensuring atomic operations and simplifying rule debugging.\n*   **QAPs (Queries Are Not Filters):** The structural segregation of user-owned data into subcollections (`/users/{userId}/recommendations` and `/users/{userId}/creditTransactions`) inherently supports QAPs. When a client requests a list of recommendations or credit transactions, they can only query within their own `/users/{uid}/recommendations` or `/users/{uid}/creditTransactions` path. Firestore security rules can then simply `allow list: if request.auth.uid == userId;`, guaranteeing that users can only retrieve their own data. No complex `where` clauses on `userId` are needed in rules, and Firestore's built-in indexing and filtering capabilities on the path segment (`userId`) ensure efficient and secure listing without over-fetching or client-side filtering."
+  }
+}

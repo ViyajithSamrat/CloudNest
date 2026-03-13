@@ -1,0 +1,71 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 240 20% 4%; /* Deepest Indigo/Black */
+    --foreground: 0 0% 100%;
+    --card: 240 20% 8%;
+    --card-foreground: 0 0% 100%;
+    --popover: 240 20% 4%;
+    --popover-foreground: 0 0% 100%;
+    --primary: 263 90% 65%; /* Vibrant Purple */
+    --primary-foreground: 0 0% 100%;
+    --secondary: 190 95% 55%; /* Electric Cyan */
+    --secondary-foreground: 240 20% 4%;
+    --muted: 240 10% 15%;
+    --muted-foreground: 240 5% 65%;
+    --accent: 263 90% 65%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 240 10% 15%;
+    --input: 240 10% 15%;
+    --ring: 263 90% 65%;
+    --radius: 1rem;
+  }
+}
+
+@layer utilities {
+  .glass {
+    @apply bg-[#0D0D14]/60 backdrop-blur-2xl border border-white/5 shadow-[0_8px_32px_0_rgba(0,0,0,0.8)];
+  }
+  .glass-card {
+    @apply bg-[#151521] border border-white/10 rounded-2xl shadow-2xl;
+  }
+  .glow-primary {
+    @apply shadow-[0_0_25px_-5px_hsl(var(--primary)/0.4)];
+  }
+  .text-glow {
+    text-shadow: 0 0 12px hsl(var(--primary) / 0.6);
+  }
+  .gradient-border {
+    position: relative;
+    border: 1px solid transparent;
+    background: linear-gradient(hsl(var(--card)), hsl(var(--card))) padding-box,
+                linear-gradient(to bottom right, hsl(var(--primary)), hsl(var(--secondary))) border-box;
+  }
+  .glassy-column {
+    @apply relative h-full flex-1 border-x border-white/[0.02];
+    background: linear-gradient(
+      to bottom,
+      transparent 0%,
+      rgba(190, 95, 255, 0.05) 40%,
+      rgba(95, 212, 255, 0.08) 50%,
+      rgba(190, 95, 255, 0.05) 60%,
+      transparent 100%
+    );
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-[#050508] text-foreground selection:bg-primary/30 font-body antialiased;
+    background-image: 
+      radial-gradient(at 50% 50%, hsla(263, 90%, 65%, 0.03) 0px, transparent 80%);
+  }
+}
