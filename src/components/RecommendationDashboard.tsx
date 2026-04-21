@@ -8,7 +8,6 @@ import {
   Cloud, 
   Server, 
   Database, 
-  DollarSign, 
   Layers, 
   CheckCircle2, 
   Zap, 
@@ -17,7 +16,10 @@ import {
   ShieldCheck,
   Cpu,
   Globe,
-  Repeat
+  Repeat,
+  TriangleAlert,
+  Scale,
+  Workflow
 } from "lucide-react";
 
 export function RecommendationDashboard() {
@@ -125,6 +127,58 @@ export function RecommendationDashboard() {
           </GlassCard>
         </div>
 
+        <div className="md:col-span-12 grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <GlassCard className="lg:col-span-2 p-8 rounded-[2rem] bg-[#0D0D14] border-white/5">
+            <div className="flex items-center gap-3 mb-6">
+              <Workflow className="w-6 h-6 text-secondary" />
+              <h3 className="text-xl font-bold tracking-tight">Workload Profile</h3>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <ResultItem icon={<Layers />} label="Hosting" value={recommendation.workload_profile.hosting_preference} />
+              <ResultItem icon={<Cloud />} label="Scale" value={recommendation.workload_profile.scale_profile} />
+              <ResultItem icon={<Cpu />} label="Operations" value={recommendation.workload_profile.operations_profile} />
+              <ResultItem icon={<Database />} label="Data" value={recommendation.workload_profile.data_profile} />
+            </div>
+            <div className="mt-8">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground block mb-3">Dominant Constraints</span>
+              <div className="flex flex-wrap gap-2">
+                {recommendation.workload_profile.dominant_constraints.map((constraint, index) => (
+                  <Badge key={index} variant="outline" className="border-white/10 bg-white/5 text-white">
+                    {constraint}
+                  </Badge>
+                ))}
+              </div>
+            </div>
+          </GlassCard>
+
+          <GlassCard className="p-8 rounded-[2rem] bg-[#0D0D14] border-white/5">
+            <div className="flex items-center gap-3 mb-6">
+              <Scale className="w-6 h-6 text-primary" />
+              <h3 className="text-xl font-bold tracking-tight">Provider Scorecard</h3>
+            </div>
+            <div className="space-y-4">
+              {recommendation.provider_scorecard.map((entry) => (
+                <div key={entry.provider} className="rounded-2xl border border-white/10 bg-white/5 p-4">
+                  <div className="flex items-center justify-between gap-3 mb-2">
+                    <span className="text-sm font-bold tracking-tight">{entry.provider}</span>
+                    <Badge className={entry.verdict === 'Recommended' ? 'bg-primary text-white' : 'bg-white/10 text-white'}>
+                      {entry.verdict} · {entry.score}
+                    </Badge>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground leading-relaxed">
+                    {entry.strengths[0] || 'No standout strength recorded.'}
+                  </p>
+                  {entry.concerns[0] && (
+                    <p className="text-[11px] text-amber-200/80 leading-relaxed mt-2">
+                      Watch-out: {entry.concerns[0]}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          </GlassCard>
+        </div>
+
         {/* Technical Rationale */}
         <div className="md:col-span-8">
           <GlassCard className="p-8 rounded-[2rem] bg-[#0D0D14] border-white/5">
@@ -140,6 +194,21 @@ export function RecommendationDashboard() {
 
         {/* Alternatives & Next Steps */}
         <div className="md:col-span-4 flex flex-col gap-6">
+          {recommendation.risks && recommendation.risks.length > 0 && (
+            <div className="p-6 rounded-[2rem] bg-white/5 border border-white/10">
+              <h4 className="text-xs font-bold uppercase tracking-widest mb-4 flex items-center gap-2">
+                <TriangleAlert className="w-4 h-4 text-amber-300" /> Delivery Risks
+              </h4>
+              <div className="space-y-3">
+                {recommendation.risks.map((risk, index) => (
+                  <div key={index} className="rounded-xl bg-white/5 p-3 text-[11px] text-muted-foreground leading-relaxed">
+                    {risk}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {recommendation.alternatives && recommendation.alternatives.length > 0 && (
             <div className="p-6 rounded-[2rem] bg-white/5 border border-white/10">
               <h4 className="text-xs font-bold uppercase tracking-widest mb-4 flex items-center gap-2">
@@ -154,6 +223,21 @@ export function RecommendationDashboard() {
                       <span className="text-xs text-secondary font-medium">{alt.service}</span>
                     </div>
                     <p className="text-[11px] text-muted-foreground leading-relaxed">{alt.trade_off}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {recommendation.assumptions && recommendation.assumptions.length > 0 && (
+            <div className="p-6 rounded-[2rem] bg-white/5 border border-white/10">
+              <h4 className="text-xs font-bold uppercase tracking-widest mb-4 flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-primary" /> Assumptions
+              </h4>
+              <div className="space-y-3">
+                {recommendation.assumptions.map((assumption, index) => (
+                  <div key={index} className="rounded-xl bg-white/5 p-3 text-[11px] text-muted-foreground leading-relaxed">
+                    {assumption}
                   </div>
                 ))}
               </div>

@@ -51,20 +51,20 @@ export const updateContainerMetrics = (containers: Container[]): Container[] => 
   }
 
   // Restore previously unhealthy container to running, if it's not the current target
-  const updatedContainers = containers.map(c => {
+  const updatedContainers: Container[] = containers.map((c): Container => {
     if (c.status === 'unhealthy' && c.id !== demoUnhealthyId) {
       return {
         ...c,
-        status: 'running',
+        status: 'running' as ContainerStatus,
         cpuUsage: 10 + Math.random() * 40,
         memoryUsage: c.memoryLimit * (0.2 + Math.random() * 0.3)
-      }
+      };
     }
     return c;
   });
 
 
-  return updatedContainers.map(container => {
+  return updatedContainers.map((container): Container => {
     if (container.status === 'stopped') {
       return {...container, cpuUsage: 0, memoryUsage: 0, networkIO: { in: 0, out: 0 }};
     }
@@ -73,7 +73,7 @@ export const updateContainerMetrics = (containers: Container[]): Container[] => 
     if (container.id === demoUnhealthyId) {
        return {
         ...container,
-        status: 'unhealthy',
+        status: 'unhealthy' as ContainerStatus,
         cpuUsage: 92 + Math.random() * 8, // Keep it high and volatile
         memoryUsage: container.memoryLimit * (0.9 + Math.random() * 0.09), // Keep it high and volatile
         networkIO: {
@@ -113,7 +113,7 @@ export const updateContainerMetrics = (containers: Container[]): Container[] => 
       // Allow self-recovery if not the target
       newStatus = 'running';
     } else {
-      newStatus = container.status;
+      newStatus = container.status as ContainerStatus;
     }
 
 

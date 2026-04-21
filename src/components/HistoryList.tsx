@@ -37,6 +37,13 @@ export function HistoryList() {
       rejection_reason: null,
       project_name: item.outputProjectName,
       summary: item.outputSummary,
+      workload_profile: item.outputWorkloadProfile || {
+        hosting_preference: 'Managed by default',
+        scale_profile: 'Historical recommendation',
+        operations_profile: 'Historical recommendation',
+        data_profile: 'Historical recommendation',
+        dominant_constraints: ['Historical audit record'],
+      },
       recommendation: {
         cloud_provider: item.outputRecommendationCloudProvider,
         provider_reason: item.outputRecommendationProviderReason,
@@ -55,8 +62,15 @@ export function HistoryList() {
         cost_tier: item.outputCostEstimateCostTier,
         cost_saving_tips: item.outputCostEstimateCostSavingTips,
       },
+      provider_scorecard: item.outputProviderScorecard || [
+        { provider: 'AWS', score: 0, verdict: 'Conditional', strengths: [], concerns: [] },
+        { provider: 'GCP', score: 0, verdict: 'Conditional', strengths: [], concerns: [] },
+        { provider: 'Azure', score: 0, verdict: 'Conditional', strengths: [], concerns: [] },
+      ],
       alternatives: item.outputAlternatives || [],
       decision_rationale: item.outputDecisionRationale,
+      assumptions: item.outputAssumptions || [],
+      risks: item.outputRisks || [],
       next_steps: item.outputNextSteps,
     };
     

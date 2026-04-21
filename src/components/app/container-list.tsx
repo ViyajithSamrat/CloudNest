@@ -278,7 +278,7 @@ export default function ContainerList() {
   const [selectedContainer, setSelectedContainer] = useState<Container | null>(null);
   const [containerToDelete, setContainerToDelete] = useState<Container | null>(null);
   const [suggestionContainer, setSuggestionContainer] = useState<Container | null>(null);
-  const [layout, setLayout] = useState<'list' | 'list'>('list');
+  const [layout, setLayout] = useState<'list' | 'grid'>('list');
   const { toast } = useToast();
 
   useEffect(() => {

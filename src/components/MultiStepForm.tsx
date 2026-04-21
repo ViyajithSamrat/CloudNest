@@ -16,7 +16,7 @@ import { ArrowRight, ArrowLeft, Loader2, Rocket, Code, Database, Users, ShieldCh
 import { cn } from "@/lib/utils";
 import { APP_CONFIG, isOwner } from "@/lib/config";
 import { useFirestore, useUser, setDocumentNonBlocking, updateDocumentNonBlocking, useDoc, useMemoFirebase } from "@/firebase";
-import { doc, serverTimestamp, collection } from "firebase/firestore";
+import { doc, collection } from "firebase/firestore";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 export function MultiStepForm() {
@@ -105,7 +105,14 @@ export function MultiStepForm() {
     setLoading(true);
     setError(null);
     try {
-      const result = await generateCloudRecommendation(formData as CloudNestInput);
+      const normalizedFormData: CloudNestInput = {
+        ...(formData as CloudNestInput),
+        traffic_pattern: formData.traffic_pattern === 'unknown' ? 'predictable' : (formData.traffic_pattern || 'predictable'),
+        monthly_data_transfer: formData.monthly_data_transfer || '<10GB',
+        preferred_provider: formData.preferred_provider || 'no_preference',
+      };
+
+      const result = await generateCloudRecommendation(normalizedFormData);
       
       if (!result.is_valid_input) {
         setError(result.rejection_reason || "The AI detected irrelevant technical data. Please check your project details.");
@@ -115,29 +122,30 @@ export function MultiStepForm() {
 
       if (db) {
         // 1. Save Recommendation
-        const recId = `${formData.project_name}-${Date.now()}`;
+        const recId = `${normalizedFormData.project_name}-${Date.now()}`;
         const docRef = doc(db, "users", user.uid, "recommendations", recId);
         const cloudRec = {
           id: recId,
           userId: user.uid,
           createdAt: new Date().toISOString(),
-          inputProjectName: formData.project_name,
-          inputProjectDescription: formData.project_description,
-          inputUserBase: formData.user_base,
-          inputProjectStage: formData.project_stage,
-          inputTechStackFrontend: formData.tech_stack?.frontend,
-          inputTechStackBackend: formData.tech_stack?.backend,
-          inputTechStackDatabase: formData.tech_stack?.database,
-          inputRealTimeFeatures: !!formData.real_time_features,
-          inputFileStorageNeeded: !!formData.file_storage_needed,
-          inputMonthlyActiveUsers: formData.monthly_active_users,
-          inputMonthlyDataTransfer: formData.monthly_data_transfer,
-          inputTrafficPattern: formData.traffic_pattern,
-          inputPreferredProvider: formData.preferred_provider,
-          inputMonthlyBudget: formData.monthly_budget,
-          inputNeedsDevops: !!formData.needs_devops,
+          inputProjectName: normalizedFormData.project_name,
+          inputProjectDescription: normalizedFormData.project_description,
+          inputUserBase: normalizedFormData.user_base,
+          inputProjectStage: normalizedFormData.project_stage,
+          inputTechStackFrontend: normalizedFormData.tech_stack?.frontend,
+          inputTechStackBackend: normalizedFormData.tech_stack?.backend,
+          inputTechStackDatabase: normalizedFormData.tech_stack?.database,
+          inputRealTimeFeatures: !!normalizedFormData.real_time_features,
+          inputFileStorageNeeded: !!normalizedFormData.file_storage_needed,
+          inputMonthlyActiveUsers: normalizedFormData.monthly_active_users,
+          inputMonthlyDataTransfer: normalizedFormData.monthly_data_transfer,
+          inputTrafficPattern: normalizedFormData.traffic_pattern,
+          inputPreferredProvider: normalizedFormData.preferred_provider,
+          inputMonthlyBudget: normalizedFormData.monthly_budget,
+          inputNeedsDevops: !!normalizedFormData.needs_devops,
           outputProjectName: result.project_name,
           outputSummary: result.summary,
+          outputWorkloadProfile: result.workload_profile,
           outputRecommendationCloudProvider: result.recommendation.cloud_provider,
           outputRecommendationProviderReason: result.recommendation.provider_reason,
           outputRecommendationPrimaryService: result.recommendation.primary_service,
@@ -152,7 +160,10 @@ export function MultiStepForm() {
           outputCostEstimateEstimatedMonthlyCost: result.cost_estimate.estimated_monthly_cost,
           outputCostEstimateCostTier: result.cost_estimate.cost_tier,
           outputCostEstimateCostSavingTips: result.cost_estimate.cost_saving_tips,
+          outputProviderScorecard: result.provider_scorecard,
           outputDecisionRationale: result.decision_rationale,
+          outputAssumptions: result.assumptions,
+          outputRisks: result.risks,
           outputNextSteps: result.next_steps,
           outputAlternatives: result.alternatives,
         };
@@ -174,7 +185,7 @@ export function MultiStepForm() {
           userId: user.uid,
           type: 'projectCost',
           amount: -APP_CONFIG.credits.costPerAudit,
-          description: `AI Audit: ${formData.project_name}`,
+          description: `AI Audit: ${normalizedFormData.project_name}`,
           recommendationId: recId,
           createdAt: new Date().toISOString()
         }, { merge: true });
@@ -183,7 +194,23 @@ export function MultiStepForm() {
       setRecommendation(result);
       setView('dashboard');
     } catch (err: any) {
-      setError(err.message || "Failed to generate recommendation. Please try again.");
+      const rawMessage = String(err?.message || "");
+      const lowerMessage = rawMessage.toLowerCase();
+      const isRateLimited =
+        lowerMessage.includes('resource_exhausted') ||
+        lowerMessage.includes('too many requests') ||
+        lowerMessage.includes('quota exceeded') ||
+        lowerMessage.includes('rate-limit') ||
+        lowerMessage.includes('rate limit') ||
+        lowerMessage.includes('429');
+
+      if (isRateLimited) {
+        const retryMatch = rawMessage.match(/retry in\s+([\d.]+)s/i);
+        const retryText = retryMatch ? ` Please retry in about ${Math.ceil(Number(retryMatch[1]))} seconds.` : '';
+        setError(`AI provider is temporarily rate-limited.${retryText} The app will continue using deterministic architecture scoring.`);
+      } else {
+        setError(err.message || "Failed to generate recommendation. Please try again.");
+      }
     } finally {
       setLoading(false);
     }
@@ -364,7 +391,7 @@ export function MultiStepForm() {
 
           {currentStep === 4 && (
             <div className="space-y-4 animate-in fade-in slide-in-from-right-4 duration-500">
-              <div className="grid grid-cols-2 gap-4 mb-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                 <div className="space-y-2">
                   <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Scale (MAU) *</Label>
                   <Select value={formData.monthly_active_users} onValueChange={(v) => setFormData({ monthly_active_users: v as any })}>
@@ -379,12 +406,35 @@ export function MultiStepForm() {
                 </div>
                 <div className="space-y-2">
                   <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Traffic Pattern *</Label>
-                  <Select value={formData.traffic_pattern} onValueChange={(v) => setFormData({ traffic_pattern: v as any })}>
+                  <Select value={formData.traffic_pattern === 'unknown' ? 'predictable' : formData.traffic_pattern} onValueChange={(v) => setFormData({ traffic_pattern: v as any })}>
                     <SelectTrigger className="bg-white/[0.03] border-white/5 rounded-xl"><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="unknown">Predictable</SelectItem>
+                      <SelectItem value="predictable">Predictable</SelectItem>
                       <SelectItem value="bursty">Spiky / Viral</SelectItem>
                       <SelectItem value="consistent">Consistent</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Monthly Data Transfer *</Label>
+                  <Select value={formData.monthly_data_transfer} onValueChange={(v) => setFormData({ monthly_data_transfer: v as any })}>
+                    <SelectTrigger className="bg-white/[0.03] border-white/5 rounded-xl"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="<10GB">&lt;10GB</SelectItem>
+                      <SelectItem value="10-100GB">10GB-100GB</SelectItem>
+                      <SelectItem value="100GB+">100GB+</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Preferred Cloud</Label>
+                  <Select value={formData.preferred_provider} onValueChange={(v) => setFormData({ preferred_provider: v as any })}>
+                    <SelectTrigger className="bg-white/[0.03] border-white/5 rounded-xl"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="no_preference">No Preference</SelectItem>
+                      <SelectItem value="AWS">AWS</SelectItem>
+                      <SelectItem value="GCP">GCP</SelectItem>
+                      <SelectItem value="Azure">Azure</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>

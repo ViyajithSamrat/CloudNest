@@ -36,7 +36,7 @@ const initialFormData: Partial<CloudNestInput> = {
   file_storage_needed: false,
   monthly_active_users: '<1K',
   monthly_data_transfer: '<10GB',
-  traffic_pattern: 'unknown',
+  traffic_pattern: 'predictable',
   preferred_provider: 'no_preference',
   monthly_budget: 'free_tier',
   needs_devops: false,

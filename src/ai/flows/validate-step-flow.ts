@@ -46,12 +46,35 @@ const validateStepPrompt = ai.definePrompt(
   Return a JSON object with is_valid and rejection_reason.`
 );
 
-export async function validateStepTechnicality(input: ValidateStepInput): Promise<ValidateStepOutput> {
-  const { output } = await validateStepPrompt(input);
+function isRateLimitError(error: unknown) {
+  if (!error) return false;
+  const message = String((error as any)?.message ?? error).toLowerCase();
+  return (
+    message.includes('resource_exhausted') ||
+    message.includes('too many requests') ||
+    message.includes('quota exceeded') ||
+    message.includes('rate-limit') ||
+    message.includes('rate limit') ||
+    message.includes('429')
+  );
+}
 
-  if (!output) {
+export async function validateStepTechnicality(input: ValidateStepInput): Promise<ValidateStepOutput> {
+  try {
+    const { output } = await validateStepPrompt(input);
+
+    if (!output) {
+      return { is_valid: true, rejection_reason: null };
+    }
+
+    return output;
+  } catch (error) {
+    // Do not block user progress on temporary provider quota/rate-limit issues.
+    if (isRateLimitError(error)) {
+      return { is_valid: true, rejection_reason: null };
+    }
+
+    // Keep validation non-blocking even for unexpected transient errors.
     return { is_valid: true, rejection_reason: null };
   }
-  
-  return output;
 }

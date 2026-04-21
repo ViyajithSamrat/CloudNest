@@ -94,7 +94,7 @@ export default function Home() {
 
         <footer className="mt-auto py-8 border-t border-white/5 bg-black/20 backdrop-blur-sm">
           <div className="container mx-auto px-4 text-center text-xs text-muted-foreground/40 font-bold uppercase tracking-widest">
-            <p>© 2024 CloudNest Advisor. Powered by Genkit AI & Firebase Studio.</p>
+            <p>© 2026 CloudNest Advisor.</p>
           </div>
         </footer>
       </div>
